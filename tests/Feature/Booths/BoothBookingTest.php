@@ -175,3 +175,39 @@ it('soft deletes a booth without booking history', function () {
 
     $this->assertSoftDeleted($booth);
 });
+
+it('displays booth booking options and allows html form booking and cancellation on the event subdomain', function () {
+    [$owner, $event, $booth] = boothEventSet();
+    $tenant = User::factory()->create();
+
+    $this->get('http://'.$event->subdomain.'.localhost/')
+        ->assertOk()
+        ->assertSee($booth->nama_booth)
+        ->assertSee('Masuk untuk Booking');
+
+    $this->actingAs($tenant)
+        ->get('http://'.$event->subdomain.'.localhost/')
+        ->assertOk()
+        ->assertSee('Ajukan Booking');
+
+    $this->actingAs($tenant)
+        ->post('http://'.$event->subdomain.'.localhost/booths/book', [
+            'booth_id' => $booth->id,
+            'catatan' => 'Brand Kopi Nusantara',
+        ])
+        ->assertRedirect('http://'.$event->subdomain.'.localhost');
+
+    $booking = BoothBooking::query()->where('booth_id', $booth->id)->where('user_id', $tenant->id)->firstOrFail();
+
+    $this->actingAs($tenant)
+        ->get('http://'.$event->subdomain.'.localhost/')
+        ->assertOk()
+        ->assertSee('Pengajuan Booth Anda')
+        ->assertSee('Brand Kopi Nusantara');
+
+    $this->actingAs($tenant)
+        ->post('http://'.$event->subdomain.'.localhost/booth-bookings/'.$booking->id.'/cancel')
+        ->assertRedirect('http://'.$event->subdomain.'.localhost');
+
+    expect($booking->refresh()->status)->toBe(BoothBookingStatus::Cancelled);
+});

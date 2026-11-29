@@ -5,8 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\Event;
 use Illuminate\Http\Request;
 
+/**
+ * Base controller yang menyediakan helper otorisasi dan resolusi event
+ * untuk seluruh controller turunan.
+ */
 abstract class Controller
 {
+    /**
+     * Mengambil model Event dari request yang sudah disisipkan oleh middleware subdomain (`event.subdomain`).
+     * Mengembalikan 404 jika request tidak membawa instance Event yang valid.
+     */
     protected function resolveEvent(Request $request): Event
     {
         $event = $request->attributes->get('event');
@@ -16,6 +24,10 @@ abstract class Controller
         return $event;
     }
 
+    /**
+     * Memastikan pengguna yang sedang login memiliki akses untuk melihat event terkait.
+     * Mengembalikan 401 jika belum login, atau 404 agar event tidak ter-ekspos ke pihak yang tidak berhak.
+     */
     protected function ensureCanView(Event $event): void
     {
         $user = auth()->user();
@@ -24,6 +36,16 @@ abstract class Controller
         abort_unless($event->isAccessibleBy($user), 404);
     }
 
+    /**
+     * Memeriksa hak akses pengguna terhadap sebuah event berdasarkan aksi ($ability) tertentu.
+     *
+     * Alur pengecekan:
+     * - 401 jika pengguna belum terautentikasi.
+     * - 404 jika pengguna bukan pemilik/anggota event (menyembunyikan keberadaan event).
+     * - 403 jika pengguna adalah anggota event tetapi perannya tidak mengizinkan $ability yang diminta.
+     *
+     * @param  string  $ability  Jenis izin: view, delete, manage, orders, checkin, atau members.
+     */
     protected function authorizeEventAccess(Event $event, string $ability): void
     {
         $user = auth()->user();

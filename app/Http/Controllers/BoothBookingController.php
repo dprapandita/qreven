@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class BoothBookingController extends Controller
@@ -33,7 +34,7 @@ class BoothBookingController extends Controller
         return view('booth-bookings.index', compact('bookings', 'event'));
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request): JsonResponse|RedirectResponse
     {
         $event = $this->resolveEvent($request);
 
@@ -50,8 +51,17 @@ class BoothBookingController extends Controller
                 ->lockForUpdate()
                 ->first();
 
-            abort_if($booth === null, 422, 'Booth tidak ditemukan untuk event ini.');
-            abort_if($booth->status !== BoothStatus::Available, 422, 'Booth tidak tersedia.');
+            if ($booth === null) {
+                throw ValidationException::withMessages([
+                    'booth_id' => 'Booth tidak ditemukan untuk event ini.',
+                ]);
+            }
+
+            if ($booth->status !== BoothStatus::Available) {
+                throw ValidationException::withMessages([
+                    'booth_id' => 'Booth tidak tersedia.',
+                ]);
+            }
 
             $alreadyBooked = $booth->bookings()
                 ->where('user_id', auth()->id())
@@ -61,7 +71,11 @@ class BoothBookingController extends Controller
                 ])
                 ->exists();
 
-            abort_if($alreadyBooked, 422, 'Anda sudah mengajukan pemesanan booth ini.');
+            if ($alreadyBooked) {
+                throw ValidationException::withMessages([
+                    'booth_id' => 'Anda sudah mengajukan pemesanan booth ini.',
+                ]);
+            }
 
             return BoothBooking::create([
                 'booth_id' => $booth->id,
@@ -71,10 +85,16 @@ class BoothBookingController extends Controller
             ]);
         });
 
-        return response()->json([
-            'message' => 'Pemesanan booth diajukan',
-            'data' => $booking,
-        ], 201);
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Pemesanan booth diajukan',
+                'data' => $booking,
+            ], 201);
+        }
+
+        return redirect()
+            ->route('event.home', ['event_subdomain' => $event->subdomain])
+            ->with('success', 'Pemesanan booth berhasil diajukan dan sedang menunggu persetujuan penyelenggara.');
     }
 
     public function update(Request $request): RedirectResponse
@@ -138,7 +158,7 @@ class BoothBookingController extends Controller
         ]);
     }
 
-    public function cancelOwn(Request $request): JsonResponse
+    public function cancelOwn(Request $request): JsonResponse|RedirectResponse
     {
         $event = $this->resolveEvent($request);
         $booking = $request->route('booking');
@@ -155,9 +175,15 @@ class BoothBookingController extends Controller
 
         $this->cancelBooking($event, $booking);
 
-        return response()->json([
-            'message' => 'Pemesanan booth dibatalkan',
-        ]);
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Pemesanan booth dibatalkan',
+            ]);
+        }
+
+        return redirect()
+            ->route('event.home', ['event_subdomain' => $event->subdomain])
+            ->with('success', 'Pemesanan booth berhasil dibatalkan.');
     }
 
     private function approveBooking(Event $event, string $booking): void

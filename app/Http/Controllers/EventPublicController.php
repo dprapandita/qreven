@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BoothBooking;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -14,7 +15,18 @@ class EventPublicController extends Controller
 
         $event->load(['ticketTypes', 'booths', 'rundowns']);
 
-        return view('events.public.show', compact('event'));
+        $myBoothBookings = collect();
+
+        if (auth()->check()) {
+            $myBoothBookings = BoothBooking::query()
+                ->where('user_id', auth()->id())
+                ->whereHas('booth', fn ($query) => $query->where('event_id', $event->id))
+                ->with('booth')
+                ->latest()
+                ->get();
+        }
+
+        return view('events.public.show', compact('event', 'myBoothBookings'));
     }
 
     public function tickets(Request $request): View|JsonResponse

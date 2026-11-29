@@ -15,7 +15,14 @@
 @php
     $ticketTypes = ($event->ticketTypes ?? collect())->sortBy('harga');
     $rundowns    = ($event->rundowns ?? collect())->sortBy('waktu_mulai');
-    $booths      = $event->booths ?? collect();
+    $booths      = ($event->booths ?? collect())->sortBy('nama_booth');
+    $myBoothBookings = $myBoothBookings ?? collect();
+    $activeBookingsByBooth = $myBoothBookings
+        ->filter(fn ($booking) => in_array($booking->status, [
+            \App\Enums\BoothBookingStatus::Pending,
+            \App\Enums\BoothBookingStatus::Approved,
+        ], true))
+        ->keyBy('booth_id');
 @endphp
 
 <header class="border-b border-line bg-surface">
@@ -68,6 +75,25 @@
 </section>
 
 <main class="mx-auto grid max-w-6xl gap-10 px-6 py-12 lg:grid-cols-3">
+    @if(session('success') || $errors->any())
+        <div class="space-y-3 lg:col-span-3">
+            @if(session('success'))
+                <div class="rounded-md border border-success/40 bg-success/10 px-4 py-3 text-sm font-medium text-success">
+                    {{ session('success') }}
+                </div>
+            @endif
+            @if($errors->any())
+                <div class="rounded-md border border-error/40 bg-error/10 px-4 py-3 text-sm text-error">
+                    <ul class="list-disc space-y-1 pl-4">
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+        </div>
+    @endif
+
     <div class="space-y-12 lg:col-span-2">
         <section class="card card-pad">
             <p class="eyebrow">Informasi</p>
@@ -95,14 +121,92 @@
         @endif
 
         @if($booths->isNotEmpty())
-        <section class="card card-pad">
-            <p class="eyebrow">Pameran</p>
-            <h2 class="font-display mt-1 text-xl font-bold text-ink">Booth</h2>
-            <div class="mt-5 grid gap-3 sm:grid-cols-2">
+        <section id="booths" class="card card-pad">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <p class="eyebrow">Pameran & Tenant</p>
+                    <h2 class="font-display mt-1 text-xl font-bold text-ink">Booking Booth</h2>
+                </div>
+                <span class="font-mono text-xs text-muted">
+                    {{ $booths->where('status', \App\Enums\BoothStatus::Available)->count() }} dari {{ $booths->count() }} tersedia
+                </span>
+            </div>
+
+            @auth
+                @if($myBoothBookings->isNotEmpty())
+                    <div class="mt-5 rounded-md border border-line bg-canvas/60 p-4">
+                        <p class="font-mono text-xs font-semibold uppercase tracking-wider text-muted">Pengajuan Booth Anda</p>
+                        <div class="mt-3 space-y-2.5">
+                            @foreach($myBoothBookings as $booking)
+                                <div class="flex flex-wrap items-center justify-between gap-3 rounded border border-line bg-surface px-3.5 py-2.5">
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-display text-sm font-bold text-ink">{{ $booking->booth->nama_booth ?? 'Booth' }}</span>
+                                            <x-badge :status="$booking->status" />
+                                        </div>
+                                        @if(!empty($booking->catatan))
+                                            <p class="mt-0.5 text-xs text-muted">Catatan: {{ $booking->catatan }}</p>
+                                        @endif
+                                    </div>
+                                    @if(in_array($booking->status, [\App\Enums\BoothBookingStatus::Pending, \App\Enums\BoothBookingStatus::Approved], true))
+                                        <form method="POST" action="{{ route('event.booth-bookings.cancel', ['event_subdomain' => $event->subdomain, 'booking' => $booking->id]) }}">
+                                            @csrf
+                                            <button type="submit" class="btn-danger btn-sm">Batalkan</button>
+                                        </form>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+            @endauth
+
+            <div class="mt-5 grid gap-4 sm:grid-cols-2">
                 @foreach($booths as $b)
-                    <div class="rounded-md border border-line bg-canvas/50 p-4">
-                        <p class="font-display font-bold text-ink">{{ $b->nama_booth }}</p>
-                        @if(!empty($b->deskripsi))<p class="mt-1 text-xs text-muted">{{ $b->deskripsi }}</p>@endif
+                    @php
+                        $isAvailable = $b->status === \App\Enums\BoothStatus::Available;
+                        $myActiveBooking = $activeBookingsByBooth->get($b->id);
+                    @endphp
+                    <div class="flex flex-col justify-between rounded-md border {{ $isAvailable ? 'border-line bg-surface' : 'border-line bg-canvas/50 opacity-85' }} p-4">
+                        <div>
+                            <div class="flex items-start justify-between gap-2">
+                                <p class="font-display font-bold text-ink">{{ $b->nama_booth }}</p>
+                                <x-badge :status="$b->status" />
+                            </div>
+                            <p class="font-display mt-2 text-lg font-bold text-ink">
+                                <x-money :value="$b->harga ?? 0" />
+                            </p>
+                            @if(!empty($b->deskripsi))
+                                <p class="mt-1.5 text-xs leading-relaxed text-muted">{{ $b->deskripsi }}</p>
+                            @endif
+                        </div>
+
+                        <div class="mt-4 border-t border-line pt-3">
+                            @if($myActiveBooking)
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-mono text-xs text-muted">
+                                        Status: <strong class="text-ink">{{ $myActiveBooking->status === \App\Enums\BoothBookingStatus::Approved ? 'Disetujui' : 'Menunggu' }}</strong>
+                                    </span>
+                                    <form method="POST" action="{{ route('event.booth-bookings.cancel', ['event_subdomain' => $event->subdomain, 'booking' => $myActiveBooking->id]) }}">
+                                        @csrf
+                                        <button type="submit" class="btn-ghost btn-sm text-error">Batalkan</button>
+                                    </form>
+                                </div>
+                            @elseif($isAvailable)
+                                @auth
+                                    <form method="POST" action="{{ route('event.booths.book', ['event_subdomain' => $event->subdomain]) }}" class="space-y-2.5">
+                                        @csrf
+                                        <input type="hidden" name="booth_id" value="{{ $b->id }}">
+                                        <input type="text" name="catatan" class="input text-xs" placeholder="Nama brand / catatan (opsional)" autocomplete="off">
+                                        <button type="submit" class="btn-accent btn-sm w-full">Ajukan Booking</button>
+                                    </form>
+                                @else
+                                    <a href="{{ route('login') }}" class="btn-secondary btn-sm w-full">Masuk untuk Booking</a>
+                                @endauth
+                            @else
+                                <p class="text-center font-mono text-xs text-muted">Booth sudah dipesan</p>
+                            @endif
+                        </div>
                     </div>
                 @endforeach
             </div>
