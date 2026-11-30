@@ -16,6 +16,8 @@ class TicketOrder extends Model
 
     protected $fillable = [
         'user_id',
+        'nama_pembeli',
+        'email_pembeli',
         'event_id',
         'total_harga',
         'status_pembayaran',

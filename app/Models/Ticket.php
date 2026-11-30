@@ -16,6 +16,7 @@ class Ticket extends Model
         'ticket_order_id',
         'ticket_type_id',
         'kode_tiket',
+        'token_hash',
         'status',
         'checked_in_at',
         'checked_in_by',

@@ -70,6 +70,84 @@ class CheckInController extends Controller
         return back()->with('success', 'Check-in berhasil.')->with('ticket', $ticket);
     }
 
+    public function verifyQr(Request $request, string $event_subdomain, string $token): JsonResponse
+    {
+        $event = $this->resolveEvent($request);
+
+        $data = $request->validate([
+            'qr' => ['required', 'string'],
+        ]);
+
+        $parts = explode('|', $data['qr'], 3);
+        $signature = hash_hmac('sha256', ($parts[0] ?? '').'|'.($parts[1] ?? ''), config('app.key'));
+
+        if (count($parts) !== 3 || ! hash_equals($signature, $parts[2])) {
+            return response()->json(['message' => 'QR tidak cocok untuk event ini.'], 422);
+        }
+
+        [$payloadEventId, $expiresAt] = $parts;
+
+        if ((int) $expiresAt < now()->getTimestamp()) {
+            return response()->json(['message' => 'QR sudah kedaluwarsa. Pindai QR terbaru di layar panitia.'], 422);
+        }
+
+        if ($payloadEventId !== $event->id) {
+            return response()->json(['message' => 'QR tidak cocok untuk event ini.'], 422);
+        }
+
+        return DB::transaction(function () use ($event, $token): JsonResponse {
+            $ticket = Ticket::query()
+                ->where('token_hash', hash('sha256', $token))
+                ->whereHas('ticketOrder', fn ($query) => $query->where('event_id', $event->id))
+                ->lockForUpdate()
+                ->first();
+
+            if ($ticket === null) {
+                return response()->json(['message' => 'Tiket tidak ditemukan.'], 422);
+            }
+
+            $order = $ticket->ticketOrder;
+
+            if (! $order->isPaid()) {
+                return response()->json(['message' => 'Tiket belum dibayar.'], 422);
+            }
+
+            if ($order->inventory_released_at !== null) {
+                return response()->json(['message' => 'Pesanan tiket sudah dibatalkan.'], 422);
+            }
+
+            if ($ticket->status === TicketStatus::Cancelled) {
+                return response()->json(['message' => 'Tiket dibatalkan.'], 422);
+            }
+
+            if ($ticket->checked_in_at !== null) {
+                return response()->json([
+                    'message' => 'Tiket sudah digunakan pukul '.$ticket->checked_in_at->format('H:i'),
+                ], 422);
+            }
+
+            $updated = Ticket::query()
+                ->whereKey($ticket->id)
+                ->whereNull('checked_in_at')
+                ->where('status', '!=', TicketStatus::Cancelled->value)
+                ->update([
+                    'status' => TicketStatus::CheckedIn->value,
+                    'checked_in_at' => now(),
+                    'checked_in_by' => null,
+                ]);
+
+            if ($updated === 0) {
+                $ticket->refresh();
+
+                return response()->json([
+                    'message' => 'Tiket sudah digunakan pukul '.$ticket->checked_in_at->format('H:i'),
+                ], 422);
+            }
+
+            return response()->json(['message' => 'Check-in berhasil']);
+        });
+    }
+
     private function performCheckIn(Event $event, string $code): Ticket
     {
         return DB::transaction(function () use ($event, $code): Ticket {

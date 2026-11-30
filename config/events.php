@@ -49,4 +49,6 @@ return [
 
     'order_expiry_minutes' => (int) env('ORDER_EXPIRY_MINUTES', 30),
 
+    'venue_qr_ttl' => (int) env('VENUE_QR_TTL', 60),
+
 ];

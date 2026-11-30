@@ -4,6 +4,23 @@
 @section('content')
 <x-page-header title="Check-in Peserta" subtitle="Pilih event dan scan atau masukkan kode tiket untuk validasi masuk." />
 
+@if(! $events->isEmpty())
+    <section class="card card-pad mb-6">
+        <h2 class="font-display text-base font-bold text-ink">QR Venue</h2>
+        <p class="mt-1 text-xs text-muted">Tampilkan QR ini di layar; peserta memindainya untuk check-in sendiri. QR diperbarui otomatis setiap {{ config('events.venue_qr_ttl') }} detik.</p>
+        <div class="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end">
+            <x-field name="qr_event_id" label="Event QR" class="w-full sm:max-w-xs">
+                <select id="qr_event_id" class="input" required>
+                    @foreach($events as $ev)
+                        <option value="{{ $ev->id }}">{{ $ev->nama_event }}</option>
+                    @endforeach
+                </select>
+            </x-field>
+            <img id="venue-qr" alt="QR venue untuk check-in" class="size-48 rounded border border-line bg-white p-2">
+        </div>
+    </section>
+@endif
+
 <div class="grid gap-6 lg:grid-cols-5">
     <section class="card card-pad lg:col-span-3">
         <div class="flex items-center gap-3 border-b border-line pb-4">
@@ -54,4 +71,27 @@
         @endif
     </section>
 </div>
+
+@push('scripts')
+<script>
+    (() => {
+        const select = document.getElementById('qr_event_id');
+        const image = document.getElementById('venue-qr');
+
+        if (!select || !image) {
+            return;
+        }
+
+        const refresh = () => {
+            if (select.value) {
+                image.src = '{{ route('checkin.qr') }}' + '?event_id=' + encodeURIComponent(select.value) + '&t=' + Date.now();
+            }
+        };
+
+        select.addEventListener('change', refresh);
+        refresh();
+        setInterval(refresh, {{ config('events.venue_qr_ttl') }} * 1000);
+    })();
+</script>
+@endpush
 @endsection

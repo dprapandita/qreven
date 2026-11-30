@@ -6,6 +6,7 @@ use App\Enums\EventStatus;
 use App\Enums\TicketOrderStatus;
 use App\Enums\TicketStatus;
 use App\Jobs\ExpireTicketOrder;
+use App\Mail\TicketLinksMail;
 use App\Models\Event;
 use App\Models\Ticket;
 use App\Models\TicketOrder;
@@ -13,8 +14,11 @@ use App\Models\TicketOrderItem;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 class TicketOrderController extends Controller
@@ -40,21 +44,77 @@ class TicketOrderController extends Controller
             'jumlah' => ['required', 'integer', 'min:1'],
         ]);
 
-        $order = DB::transaction(function () use ($event, $data): TicketOrder {
+        $order = $this->createOrder(
+            $event,
+            $data['ticket_type_id'],
+            $data['jumlah'],
+            auth()->id(),
+        );
+
+        if ($order->isPaid()) {
+            $this->sendTicketLinks($order);
+        }
+
+        return response()->json([
+            'message' => 'Pemesanan berhasil dibuat',
+            'data' => $order->load('items', 'tickets'),
+        ], 201);
+    }
+
+    public function storeGuest(Request $request): RedirectResponse
+    {
+        $event = $this->resolveEvent($request);
+
+        abort_unless($event->status === EventStatus::Published, 404);
+
+        $data = $request->validate([
+            'nama' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255'],
+            'ticket_type_id' => ['required', 'uuid'],
+            'jumlah' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $order = $this->createOrder(
+            $event,
+            $data['ticket_type_id'],
+            $data['jumlah'],
+            null,
+            $data['nama'],
+            $data['email'],
+        );
+
+        if ($order->isPaid()) {
+            $this->sendTicketLinks($order);
+        }
+
+        return back()->with('success', 'Pemesanan tiket berhasil dibuat. Tautan tiket akan dikirim ke email Anda.');
+    }
+
+    private function createOrder(
+        Event $event,
+        string $ticketTypeId,
+        int $jumlah,
+        ?string $userId,
+        ?string $nama = null,
+        ?string $email = null,
+    ): TicketOrder {
+        $order = DB::transaction(function () use ($event, $ticketTypeId, $jumlah, $userId, $nama, $email): TicketOrder {
             $type = $event->ticketTypes()
-                ->whereKey($data['ticket_type_id'])
+                ->whereKey($ticketTypeId)
                 ->lockForUpdate()
                 ->first();
 
             abort_if($type === null, 422, 'Jenis tiket tidak ditemukan untuk event ini.');
-            abort_if($data['jumlah'] > $type->kuota, 422, 'Kuota tiket tidak mencukupi.');
+            abort_if($jumlah > $type->kuota, 422, 'Kuota tiket tidak mencukupi.');
 
             $unitPrice = Money::fromCents(Money::toCents((string) $type->harga));
-            $total = Money::multiply((string) $type->harga, $data['jumlah']);
+            $total = Money::multiply((string) $type->harga, $jumlah);
             $isFree = Money::toCents($total) === 0;
 
             $order = TicketOrder::create([
-                'user_id' => auth()->id(),
+                'user_id' => $userId,
+                'nama_pembeli' => $nama,
+                'email_pembeli' => $email,
                 'event_id' => $event->id,
                 'total_harga' => $total,
                 'status_pembayaran' => $isFree
@@ -69,21 +129,25 @@ class TicketOrderController extends Controller
             TicketOrderItem::create([
                 'ticket_order_id' => $order->id,
                 'ticket_type_id' => $type->id,
-                'quantity' => $data['jumlah'],
+                'quantity' => $jumlah,
                 'unit_price' => $unitPrice,
                 'subtotal' => $total,
             ]);
 
-            for ($i = 0; $i < $data['jumlah']; $i++) {
-                Ticket::create([
+            for ($i = 0; $i < $jumlah; $i++) {
+                $ticket = Ticket::create([
                     'ticket_order_id' => $order->id,
                     'ticket_type_id' => $type->id,
                     'kode_tiket' => Str::uuid(),
                     'status' => TicketStatus::Valid->value,
                 ]);
+
+                $ticket->forceFill([
+                    'token_hash' => hash('sha256', hash_hmac('sha256', $ticket->id, config('app.key'))),
+                ])->save();
             }
 
-            $type->decrement('kuota', $data['jumlah']);
+            $type->decrement('kuota', $jumlah);
 
             return $order;
         });
@@ -92,10 +156,29 @@ class TicketOrderController extends Controller
             ExpireTicketOrder::dispatch($order)->afterCommit();
         }
 
-        return response()->json([
-            'message' => 'Pemesanan berhasil dibuat',
-            'data' => $order->load('items', 'tickets'),
-        ], 201);
+        return $order;
+    }
+
+    private function sendTicketLinks(TicketOrder $order): void
+    {
+        $links = $order->tickets()->get()->map(function (Ticket $ticket) use ($order): string {
+            $token = hash_hmac('sha256', $ticket->id, config('app.key'));
+
+            return route('event.eticket', [
+                'event_subdomain' => $order->event->subdomain,
+                'token' => $token,
+            ]);
+        })->all();
+
+        try {
+            Mail::to($order->email_pembeli ?? $order->user?->email)
+                ->send(new TicketLinksMail($order, $links));
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengirim tautan tiket', [
+                'order_id' => $order->id,
+                'message' => $e->getMessage(),
+            ]);
+        }
     }
 
     public function pay(Event $event, TicketOrder $order): JsonResponse
@@ -121,6 +204,8 @@ class TicketOrderController extends Controller
                 'message' => 'Pesanan tidak dapat dibayar.',
             ], 422);
         }
+
+        $this->sendTicketLinks($order->refresh());
 
         return response()->json([
             'message' => 'Pembayaran pesanan dikonfirmasi',

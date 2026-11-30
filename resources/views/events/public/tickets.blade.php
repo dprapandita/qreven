@@ -92,6 +92,43 @@
             @endforelse
         </div>
     </div>
+
+    <div class="card card-pad mt-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+            <div>
+                <h2 class="font-display text-lg font-bold text-ink">Pesan sebagai tamu</h2>
+                <p class="text-xs text-muted">Pesan tiket tanpa akun. Tautan tiket akan dikirim ke email Anda.</p>
+            </div>
+        </div>
+
+        @if(session('success'))
+            <p class="mt-4 rounded-md border border-line bg-canvas/60 p-3 text-sm text-ink">{{ session('success') }}</p>
+        @endif
+
+        <form method="POST" action="{{ route('event.orders.guest.store', ['event_subdomain' => $event->subdomain]) }}" class="mt-6 grid gap-4 sm:grid-cols-2">
+            @csrf
+            <x-field name="nama" label="Nama lengkap" required>
+                <input id="nama" name="nama" type="text" class="input" value="{{ old('nama') }}" autocomplete="name" required>
+            </x-field>
+            <x-field name="email" label="Email" required>
+                <input id="email" name="email" type="email" class="input" value="{{ old('email') }}" autocomplete="email" required>
+            </x-field>
+            <x-field name="ticket_type_id" label="Jenis tiket" required>
+                <select id="ticket_type_id" name="ticket_type_id" class="input" required>
+                    <option value="">Pilih jenis tiket</option>
+                    @foreach($ticketTypes->where('kuota', '>', 0) as $ticket)
+                        <option value="{{ $ticket->id }}" @selected(old('ticket_type_id') === $ticket->id)>{{ $ticket->nama_tiket }}</option>
+                    @endforeach
+                </select>
+            </x-field>
+            <x-field name="jumlah" label="Jumlah" required>
+                <input id="jumlah" name="jumlah" type="number" min="1" class="input" value="{{ old('jumlah', 1) }}" required>
+            </x-field>
+            <div class="sm:col-span-2">
+                <button type="submit" class="btn-primary">Pesan tiket</button>
+            </div>
+        </form>
+    </div>
 </main>
 
 <footer class="border-t border-line bg-surface py-8 text-center font-mono text-xs text-muted">

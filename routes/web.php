@@ -14,6 +14,7 @@ use App\Http\Controllers\RundownController;
 use App\Http\Controllers\SocialiteController;
 use App\Http\Controllers\TicketOrderController;
 use App\Http\Controllers\TicketTypeController;
+use App\Http\Controllers\VenueQrController;
 use App\Models\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -37,6 +38,14 @@ Route::domain('{event_subdomain}.'.config('events.base_domain'))->group(function
     Route::middleware('event.subdomain')->group(function () {
         Route::get('/', [EventPublicController::class, 'show'])->name('event.home');
         Route::get('/tickets', [EventPublicController::class, 'tickets'])->name('event.tickets');
+        Route::get('/tiket/{token}', [EventPublicController::class, 'eticket'])->name('event.eticket');
+        Route::get('/tiket/{token}/scan', [EventPublicController::class, 'scan'])->name('event.eticket.scan');
+        Route::post('/tiket/{token}/checkin', [CheckInController::class, 'verifyQr'])
+            ->middleware('throttle:30,1')
+            ->name('event.eticket.checkin');
+        Route::post('/orders/guest', [TicketOrderController::class, 'storeGuest'])
+            ->middleware('throttle:20,1')
+            ->name('event.orders.guest.store');
     });
 
     Route::middleware(['auth', 'event.subdomain'])->group(function () {
@@ -80,6 +89,7 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::get('/check-in', [CheckInController::class, 'index'])->name('checkin');
+    Route::get('/check-in/qr', [VenueQrController::class, 'show'])->name('checkin.qr');
     Route::post('/check-in', [CheckInController::class, 'verifyForm'])->name('checkin.verify');
 
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
