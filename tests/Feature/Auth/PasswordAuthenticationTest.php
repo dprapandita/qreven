@@ -136,3 +136,33 @@ it('renders the registration page', function () {
         ->assertSee('name="password_confirmation"', false)
         ->assertSee('Sudah punya akun?');
 });
+
+it('redirects back to the event subdomain after login when a safe redirect is provided', function () {
+    $user = User::factory()->create([
+        'email' => 'tenant@example.com',
+        'password' => 'secret123',
+    ]);
+
+    $target = 'http://qreven-fest.localhost/#booths';
+
+    $this->get(route('login', ['redirect' => $target]))->assertOk();
+
+    $this->post(route('login.store'), [
+        'email' => 'tenant@example.com',
+        'password' => 'secret123',
+    ])->assertRedirect($target);
+});
+
+it('ignores external redirect targets on login', function () {
+    $user = User::factory()->create([
+        'email' => 'tenant@example.com',
+        'password' => 'secret123',
+    ]);
+
+    $this->get(route('login', ['redirect' => 'https://evil.example/phish']))->assertOk();
+
+    $this->post(route('login.store'), [
+        'email' => 'tenant@example.com',
+        'password' => 'secret123',
+    ])->assertRedirect(route('dashboard'));
+});

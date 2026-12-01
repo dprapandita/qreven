@@ -7,6 +7,7 @@ use App\Models\Event;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -21,30 +22,53 @@ class EventMemberController extends Controller
 
         $members = $event->members()->orderBy('name')->get();
 
-        return $request->expectsJson()
-            ? $members
-            : view('members.index', compact('event', 'members'));
+        if ($request->expectsJson()) {
+            return $members;
+        }
+
+        $roles = EventRole::cases();
+
+        return view('members.index', compact('event', 'members', 'roles'));
     }
 
-    public function store(Request $request, Event $event): JsonResponse
+    public function store(Request $request, Event $event): JsonResponse|RedirectResponse
     {
         $this->authorizeEventAccess($event, 'members');
 
+        $isUi = $request->boolean('_ui');
+
         $data = $request->validate([
-            'user_id' => ['required', 'uuid', 'exists:users,id'],
+            'user_id' => ['required_without:email', 'nullable', 'uuid', 'exists:users,id'],
+            'email' => ['required_without:user_id', 'nullable', 'email', 'exists:users,email'],
             'role' => ['required', Rule::enum(EventRole::class)],
         ]);
 
-        $user = User::query()->findOrFail($data['user_id']);
+        $user = ! empty($data['user_id'])
+            ? User::query()->findOrFail($data['user_id'])
+            : User::query()->where('email', $data['email'])->firstOrFail();
 
-        abort_if($event->isOwnedBy($user), 422, 'Pemilik event tidak perlu menjadi anggota.');
-        abort_if(
-            $event->members()->whereKey($user->id)->exists(),
-            422,
-            'Pengguna sudah menjadi anggota event.',
-        );
+        if ($event->isOwnedBy($user)) {
+            if ($isUi) {
+                return back()->withErrors(['email' => 'Pemilik event tidak perlu menjadi anggota.'])->withInput();
+            }
+
+            abort(422, 'Pemilik event tidak perlu menjadi anggota.');
+        }
+
+        if ($event->members()->whereKey($user->id)->exists()) {
+            if ($isUi) {
+                return back()->withErrors(['email' => 'Pengguna sudah menjadi anggota event.'])->withInput();
+            }
+
+            abort(422, 'Pengguna sudah menjadi anggota event.');
+        }
 
         $event->members()->attach($user->id, ['role' => $data['role']]);
+
+        if ($isUi) {
+            return redirect()->route('members.index', $event)
+                ->with('success', 'Anggota tim berhasil ditambahkan.');
+        }
 
         return response()->json([
             'message' => 'Anggota event ditambahkan',
@@ -52,7 +76,7 @@ class EventMemberController extends Controller
         ], 201);
     }
 
-    public function destroy(Event $event, string $user): JsonResponse
+    public function destroy(Request $request, Event $event, string $user): JsonResponse|RedirectResponse
     {
         $this->authorizeEventAccess($event, 'members');
 
@@ -62,6 +86,11 @@ class EventMemberController extends Controller
         abort_unless($event->members()->whereKey($member->id)->exists(), 404);
 
         $event->members()->detach($member->id);
+
+        if ($request->boolean('_ui')) {
+            return redirect()->route('members.index', $event)
+                ->with('success', 'Anggota tim berhasil dihapus.');
+        }
 
         return response()->json([
             'message' => 'Anggota event dihapus',

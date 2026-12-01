@@ -35,6 +35,13 @@
         </a>
         <div class="flex items-center gap-2">
             <x-theme-toggle />
+            @auth
+                <span class="hidden font-mono text-xs text-muted sm:inline">{{ auth()->user()->name }}</span>
+            @else
+                <a href="{{ route('login', ['redirect' => route('event.home', ['event_subdomain' => $event->subdomain])]) }}" class="btn-secondary btn-sm">
+                    Masuk
+                </a>
+            @endauth
             <a href="{{ route('event.tickets', ['event_subdomain' => $event->subdomain]) }}" class="btn-accent btn-sm">
                 <x-icon name="ticket" class="size-4" /> Lihat Tiket
             </a>
@@ -201,7 +208,7 @@
                                         <button type="submit" class="btn-accent btn-sm w-full">Ajukan Booking</button>
                                     </form>
                                 @else
-                                    <a href="{{ route('login') }}" class="btn-secondary btn-sm w-full">Masuk untuk Booking</a>
+                                    <a href="{{ route('login', ['redirect' => route('event.home', ['event_subdomain' => $event->subdomain]).'#booths']) }}" class="btn-secondary btn-sm w-full">Masuk untuk Booking</a>
                                 @endauth
                             @else
                                 <p class="text-center font-mono text-xs text-muted">Booth sudah dipesan</p>

@@ -147,11 +147,16 @@ class BoothBookingController extends Controller
         ]);
     }
 
-    public function cancelByManager(Event $event, string $booking): JsonResponse
+    public function cancelByManager(Request $request, Event $event, string $booking): JsonResponse|RedirectResponse
     {
         $this->authorizeEventAccess($event, 'manage');
 
         $this->cancelBooking($event, $booking);
+
+        if (! $request->expectsJson() && $request->boolean('_ui')) {
+            return redirect()->route('booth-bookings.index', $event)
+                ->with('success', 'Pemesanan booth dibatalkan.');
+        }
 
         return response()->json([
             'message' => 'Pemesanan booth dibatalkan',

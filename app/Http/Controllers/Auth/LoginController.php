@@ -11,8 +11,10 @@ use Illuminate\View\View;
 
 class LoginController extends Controller
 {
-    public function create(): View
+    public function create(Request $request): View
     {
+        $this->rememberSafeRedirect($request);
+
         return view('auth.login');
     }
 
@@ -31,7 +33,7 @@ class LoginController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect('/dashboard');
+        return redirect()->intended(route('dashboard'));
     }
 
     public function destroy(Request $request): RedirectResponse

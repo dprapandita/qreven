@@ -36,7 +36,7 @@ class TicketOrderController extends Controller
         }
 
         $status = $request->query('status');
-        $query = $event->ticketOrders()->with('user')->latest();
+        $query = $event->ticketOrders()->with(['user', 'items.ticketType', 'tickets'])->latest();
 
         if (in_array($status, ['pending', 'paid', 'expired', 'cancelled'], true)) {
             $query->where('status_pembayaran', $status);
@@ -233,8 +233,7 @@ class TicketOrderController extends Controller
         Request $request,
         Event $event,
         TicketOrder $order
-    ): JsonResponse|RedirectResponse
-    {
+    ): JsonResponse|RedirectResponse {
         $this->authorizeEventAccess($event, 'orders');
 
         abort_unless($order->event_id === $event->id, 404);
@@ -274,16 +273,16 @@ class TicketOrderController extends Controller
             : back()->with('error', 'Pembayaran sudah tercatat, tetapi email gagal dikirim. Gunakan Kirim ulang tiket.');
     }
 
-    public function cancel(Event $event, TicketOrder $order): JsonResponse
+    public function cancel(Request $request, Event $event, TicketOrder $order): JsonResponse|RedirectResponse
     {
         $this->authorizeEventAccess($event, 'orders');
 
         abort_unless($order->event_id === $event->id, 404);
 
-        return $this->cancelOrder($order);
+        return $this->cancelOrder($request, $order, $event);
     }
 
-    public function cancelOwn(Request $request): JsonResponse
+    public function cancelOwn(Request $request): JsonResponse|RedirectResponse
     {
         $event = $this->resolveEvent($request);
         $orderId = $request->route('order');
@@ -298,10 +297,10 @@ class TicketOrderController extends Controller
             403,
         );
 
-        return $this->cancelOrder($order);
+        return $this->cancelOrder($request, $order, $event);
     }
 
-    private function cancelOrder(TicketOrder $order): JsonResponse
+    private function cancelOrder(Request $request, TicketOrder $order, Event $event): JsonResponse|RedirectResponse
     {
         $cancelled = DB::transaction(function () use ($order): bool {
             $order = TicketOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
@@ -314,13 +313,20 @@ class TicketOrderController extends Controller
         });
 
         if (! $cancelled) {
-            return response()->json([
-                'message' => 'Hanya pesanan yang belum dibayar yang dapat dibatalkan.',
-            ], 422);
+            $message = 'Hanya pesanan yang belum dibayar yang dapat dibatalkan.';
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message], 422)
+                : redirect()->route('orders.index', $event)->with('error', $message);
         }
 
-        return response()->json([
-            'message' => 'Pesanan dibatalkan',
-        ]);
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Pesanan dibatalkan',
+            ]);
+        }
+
+        return redirect()->route('orders.index', $event)
+            ->with('success', 'Pesanan berhasil dibatalkan.');
     }
 }

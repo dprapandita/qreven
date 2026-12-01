@@ -143,3 +143,22 @@ it('does not check in a ticket from a cancelled order', function () {
         ])
         ->assertStatus(422);
 });
+
+it('renders the last checked-in ticket result after html form check-in', function () {
+    [$owner, $event, $ticketType, $buyer] = checkInEventSet();
+    $order = placeCheckInOrder($event, $ticketType, $buyer);
+    payCheckInOrder($owner, $event, $order);
+    $ticket = $order->tickets()->firstOrFail();
+
+    $this->actingAs($owner)
+        ->from('http://localhost/check-in')
+        ->followingRedirects()
+        ->post('http://localhost/check-in', [
+            'event_id' => $event->id,
+            'kode_tiket' => $ticket->kode_tiket,
+        ])
+        ->assertOk()
+        ->assertSee('Check-in berhasil.')
+        ->assertSee($ticket->kode_tiket)
+        ->assertSee(TicketStatus::CheckedIn->value);
+});

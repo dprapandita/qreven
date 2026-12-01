@@ -31,7 +31,7 @@ class TicketTypeController extends Controller
         return view('ticket-types.create', compact('event'));
     }
 
-    public function store(Request $request, Event $event): RedirectResponse
+    public function store(Request $request, Event $event): RedirectResponse|JsonResponse
     {
         $this->authorizeEventAccess($event, 'manage');
 
@@ -66,7 +66,7 @@ class TicketTypeController extends Controller
         return view('ticket-types.edit', compact('event', 'ticketType'));
     }
 
-    public function update(Request $request, Event $event, string $ticketType): RedirectResponse
+    public function update(Request $request, Event $event, string $ticketType): RedirectResponse|JsonResponse
     {
         $this->authorizeEventAccess($event, 'manage');
 
@@ -76,6 +76,7 @@ class TicketTypeController extends Controller
             'nama_tiket' => ['sometimes', 'required', 'string', 'max:255'],
             'harga' => ['sometimes', 'required', 'numeric', 'min:0'],
             'kuota' => ['sometimes', 'required', 'integer', 'min:0'],
+            'capacity' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $issued = $ticketType->tickets()
@@ -83,8 +84,21 @@ class TicketTypeController extends Controller
             ->count();
 
         $kuota = $data['kuota'] ?? $ticketType->kuota;
+        $minimumCapacity = $kuota + $issued;
 
-        abort_if($kuota + $issued > $ticketType->capacity, 422, 'Kuota melebihi kapasitas tiket.');
+        if (array_key_exists('capacity', $data) && $data['capacity'] !== null) {
+            if ($minimumCapacity > $data['capacity']) {
+                if ($request->expectsJson()) {
+                    abort(422, 'Kuota melebihi kapasitas tiket.');
+                }
+
+                return back()
+                    ->withErrors(['kuota' => 'Kuota melebihi kapasitas tiket.'])
+                    ->withInput();
+            }
+        } else {
+            $data['capacity'] = max((int) ($ticketType->capacity ?? 0), $minimumCapacity);
+        }
 
         $ticketType->update($data);
 

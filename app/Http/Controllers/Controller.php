@@ -65,4 +65,40 @@ abstract class Controller
 
         abort_unless($allowed, 403);
     }
+
+    /**
+     * Menyimpan URL tujuan setelah autentikasi jika berasal dari domain aplikasi atau subdomain event yang sah.
+     */
+    protected function rememberSafeRedirect(Request $request): void
+    {
+        $redirect = $request->query('redirect');
+
+        if (! is_string($redirect) || $redirect === '') {
+            return;
+        }
+
+        if (str_starts_with($redirect, '/') && ! str_starts_with($redirect, '//')) {
+            redirect()->setIntendedUrl($redirect);
+
+            return;
+        }
+
+        $scheme = parse_url($redirect, PHP_URL_SCHEME);
+        $host = parse_url($redirect, PHP_URL_HOST);
+
+        if (! in_array($scheme, ['http', 'https'], true) || ! is_string($host) || $host === '') {
+            return;
+        }
+
+        $baseDomain = strtolower((string) config('events.base_domain'));
+        $normalizedHost = strtolower($host);
+        $requestHost = strtolower($request->getHost());
+
+        $isAllowedHost = $normalizedHost === $requestHost
+            || ($baseDomain !== '' && ($normalizedHost === $baseDomain || str_ends_with($normalizedHost, '.'.$baseDomain)));
+
+        if ($isAllowedHost) {
+            redirect()->setIntendedUrl($redirect);
+        }
+    }
 }

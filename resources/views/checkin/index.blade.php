@@ -60,11 +60,16 @@
     <section class="card card-pad lg:col-span-2">
         <h2 class="font-display text-base font-bold text-ink">Hasil Terakhir</h2>
         @if(session('ticket'))
-            @php($checkedTicket = session('ticket'))
+            @php
+                $checkedTicket = session('ticket');
+                $checkedCode = data_get($checkedTicket, 'kode_tiket');
+                $checkedStatus = data_get($checkedTicket, 'status');
+                $checkedStatusValue = $checkedStatus instanceof \BackedEnum ? $checkedStatus->value : $checkedStatus;
+            @endphp
             <div class="mt-4 rounded-md border border-success/40 bg-success/10 p-4">
                 <span class="badge badge-green">Berhasil</span>
-                <p class="mt-2 font-mono text-xs font-semibold text-ink">{{ $checkedTicket->kode_tiket }}</p>
-                <p class="mt-1 text-xs text-muted">Status: {{ $checkedTicket->status instanceof \BackedEnum ? $checkedTicket->status->value : $checkedTicket->status }}</p>
+                <p class="mt-2 font-mono text-xs font-semibold text-ink">{{ $checkedCode }}</p>
+                <p class="mt-1 text-xs text-muted">Status: {{ $checkedStatusValue }}</p>
             </div>
         @else
             <p class="mt-4 text-sm text-muted">Belum ada validasi check-in pada sesi ini.</p>

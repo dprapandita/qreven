@@ -67,7 +67,12 @@ class CheckInController extends Controller
             return back()->with('error', $exception->getMessage())->withInput();
         }
 
-        return back()->with('success', 'Check-in berhasil.')->with('ticket', $ticket);
+        return back()
+            ->with('success', 'Check-in berhasil.')
+            ->with('ticket', [
+                'kode_tiket' => $ticket->kode_tiket,
+                'status' => $ticket->status instanceof \BackedEnum ? $ticket->status->value : $ticket->status,
+            ]);
     }
 
     public function verifyQr(Request $request, string $event_subdomain, string $token): JsonResponse
