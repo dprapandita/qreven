@@ -1,7 +1,7 @@
-name: qreven-kelas
+name: qreven
 services:
     app:
-        image: qreven-kelas:demo
+        image: qreven:demo
         build: .
         command: ["sh", "-ec", "php artisan migrate --force && exec php artisan serve --host=0.0.0.0 --port=8000 --no-reload"]
         ports:
@@ -22,6 +22,11 @@ services:
             CACHE_STORE: database
             QUEUE_CONNECTION: sync
             LOG_CHANNEL: stderr
+            MAIL_MAILER: smtp
+            MAIL_HOST: mailpit
+            MAIL_PORT: "1025"
+            MAIL_FROM_ADDRESS: tiket@qreven.test
+            MAIL_FROM_NAME: Qreven
             GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
             GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
             GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI}
@@ -48,6 +53,22 @@ services:
             timeout: 5s
             retries: 30
             start_period: 25s
+
+    mailpit:
+        image: axllent/mailpit
+        ports:
+            - "127.0.0.1:8025:8025"
+        networks:
+            - frontend
+            - backend
+
+networks:
+    frontend:
+        driver: bridge
+    backend:
+        driver: bridge
+        internal: true
+
 volumes:
     mysql-data:
     app-storage:

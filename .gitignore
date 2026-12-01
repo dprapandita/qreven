@@ -30,3 +30,5 @@ Thumbs.db
 /storage/app/
 /storage/framework/
 /docs
+qreven-app.env
+qreven-db.env

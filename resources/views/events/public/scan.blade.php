@@ -96,14 +96,18 @@
         })
             .then(async (response) => {
                 const data = await response.json();
+                if (response.ok) {
+                    form.hidden = true;
+                }
                 showResult(data.message || 'Check-in gagal.', response.ok);
             })
             .catch(() => showResult('Tidak dapat menghubungi server.', false));
     }
 
-    function showFallback(hint) {
-        fallback.classList.remove('hidden');
-        cameraHint.textContent = hint;
+    function showFallback() {
+        fallback.classList.add('hidden');
+        cameraHint.textContent =
+            'Kamera tidak dapat digunakan. Tunjukkan kode tiket di atas kepada petugas.';
     }
 
     form.addEventListener('submit', (event) => {

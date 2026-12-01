@@ -34,3 +34,5 @@ database/*.sqlite-*
 
 # Berkas pengembangan lokal
 _ide_helper.php
+qreven-app.env
+qreven-db.env

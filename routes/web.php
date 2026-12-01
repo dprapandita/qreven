@@ -20,16 +20,14 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 
 Route::get('/', function () {
-    $events = collect();
 
-    if (Schema::hasTable('events')) {
-        $events = Event::query()
-            ->where('status', EventStatus::Published->value)
-            ->withMin('ticketTypes', 'harga')
-            ->orderBy('tanggal_mulai')
-            ->limit(6)
-            ->get();
-    }
+    $events = Event::query()
+        ->where('status', EventStatus::Published->value)
+        ->where('tanggal_selesai', '>=', now())
+        ->withMin('ticketTypes', 'harga')
+        ->orderBy('tanggal_mulai')
+        ->limit(6)
+        ->get();
 
     return view('welcome', compact('events'));
 });
@@ -120,7 +118,6 @@ Route::middleware('auth')->group(function () {
         Route::delete('/booths/{booth}', [BoothController::class, 'destroy'])->name('booths.destroy');
 
         Route::get('/rundowns/create', [RundownController::class, 'create'])->name('rundowns.create');
-        Route::post('/rundowns/store', [RundownController::class, 'store'])->name('rundowns.store');
         Route::get('/rundowns/{rundown}/edit', [RundownController::class, 'edit'])->name('rundowns.edit');
         Route::get('/rundowns', [RundownController::class, 'index'])->name('rundowns.index');
         Route::post('/rundowns', [RundownController::class, 'store'])->name('rundowns.store');
@@ -129,6 +126,9 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/orders', [TicketOrderController::class, 'index'])->name('orders.index');
         Route::post('/orders/{order}/pay', [TicketOrderController::class, 'pay'])->name('orders.pay');
+        Route::post('/orders/{order}/resend', [TicketOrderController::class, 'resend'])
+            ->middleware('throttle:6,1')
+            ->name('orders.resend');
         Route::post('/orders/{order}/cancel', [TicketOrderController::class, 'cancel'])->name('orders.cancel');
 
         Route::get('/booth-bookings', [BoothBookingController::class, 'index'])->name('booth-bookings.index');

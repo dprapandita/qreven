@@ -109,6 +109,8 @@ class EventController extends Controller
 
     public function edit(Event $event)
     {
+        $this->authorizeEventAccess($event, 'manage');
+
         return view('events.edit', compact('event'));
     }
 }

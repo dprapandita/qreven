@@ -17,16 +17,32 @@
         <textarea id="deskripsi" name="deskripsi" rows="5" class="input" placeholder="Ceritakan tentang event ini...">{{ old('deskripsi', $event->deskripsi ?? '') }}</textarea>
     </x-field>
 
-    <x-field name="lokasi" label="Lokasi">
-        <input id="lokasi" name="lokasi" type="text" class="input" value="{{ old('lokasi', $event->lokasi ?? '') }}" placeholder="Nama tempat / alamat">
+    <x-field name="lokasi" label="Lokasi" required>
+        <input
+            id="lokasi"
+            name="lokasi"
+            type="text"
+            class="input"
+            value="{{ old('lokasi', $event->lokasi ?? '') }}"
+            placeholder="Nama tempat atau alamat"
+            maxlength="255"
+            required
+        >
     </x-field>
 
     <div class="grid gap-6 sm:grid-cols-2">
         <x-field name="tanggal_mulai" label="Mulai" required>
             <input id="tanggal_mulai" name="tanggal_mulai" type="datetime-local" class="input" value="{{ old('tanggal_mulai', $dt($event->tanggal_mulai ?? null)) }}" required>
         </x-field>
-        <x-field name="tanggal_selesai" label="Selesai">
-            <input id="tanggal_selesai" name="tanggal_selesai" type="datetime-local" class="input" value="{{ old('tanggal_selesai', $dt($event->tanggal_selesai ?? null)) }}">
+        <x-field name="tanggal_selesai" label="Tanggal selesai" required>
+            <input
+                id="tanggal_selesai"
+                name="tanggal_selesai"
+                type="datetime-local"
+                class="input"
+                value="{{ old('tanggal_selesai', $dt($event->tanggal_selesai ?? null)) }}"
+                required
+            >
         </x-field>
     </div>
 

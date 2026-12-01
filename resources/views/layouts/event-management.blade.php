@@ -38,9 +38,11 @@
                     <x-icon name="external" class="size-3.5" /> Halaman publik
                 </a>
             @endif
-            <a href="{{ route('events.edit', $event) }}" class="btn-primary btn-sm">
-                <x-icon name="pencil" class="size-3.5" /> Edit
-            </a>
+                @if($event->canBeManagedBy(auth()->user()))
+                    <a href="{{ route('events.edit', $event) }}" class="btn-primary btn-sm">
+                        <x-icon name="pencil" class="size-3.5" /> Edit
+                    </a>
+                @endif
         </div>
     </div>
 
@@ -48,6 +50,8 @@
     <nav class="mt-6 -mb-5 flex gap-1 overflow-x-auto border-t border-line pt-3 sm:-mb-6" aria-label="Menu event">
         @foreach($tabs as [$route, $label, $icon, $pattern])
             @continue(!Route::has($route))
+            @continue(in_array($route, ['orders.index', 'booth-bookings.index'], true) && ! $event->canManageOrdersBy(auth()->user()))
+            @continue($route === 'members.index' && ! $event->canManageMembersBy(auth()->user()))
             @php($active = request()->routeIs($pattern))
             <a href="{{ route($route, $event) }}"
                class="inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 pb-3 pt-1 text-sm font-medium transition-colors duration-150

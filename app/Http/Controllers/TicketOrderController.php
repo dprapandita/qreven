@@ -20,17 +20,31 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Illuminate\View\View;
 
 class TicketOrderController extends Controller
 {
-    public function index(Event $event): Collection
+    public function index(Request $request, Event $event): Collection|View
     {
         $this->authorizeEventAccess($event, 'orders');
 
-        return $event->ticketOrders()
-            ->with(['items', 'tickets'])
-            ->latest()
-            ->get();
+        if ($request->expectsJson()) {
+            return $event->ticketOrders()
+                ->with(['items', 'tickets'])
+                ->latest()
+                ->get();
+        }
+
+        $status = $request->query('status');
+        $query = $event->ticketOrders()->with('user')->latest();
+
+        if (in_array($status, ['pending', 'paid', 'expired', 'cancelled'], true)) {
+            $query->where('status_pembayaran', $status);
+        }
+
+        $ticketOrders = $query->paginate(20)->withQueryString();
+
+        return view('ticket-orders.index', compact('event', 'ticketOrders'));
     }
 
     public function store(Request $request): JsonResponse
@@ -83,11 +97,19 @@ class TicketOrderController extends Controller
             $data['email'],
         );
 
-        if ($order->isPaid()) {
-            $this->sendTicketLinks($order);
+        if (! $order->isPaid()) {
+            return back()->with(
+                'success',
+                'Pesanan tercatat. E-ticket akan dikirim setelah pembayaran dikonfirmasi panitia.'
+            );
         }
 
-        return back()->with('success', 'Pemesanan tiket berhasil dibuat. Tautan tiket akan dikirim ke email Anda.');
+        $sent = $this->sendTicketLinks($order);
+
+        return back()->with('success', $sent
+            ? 'Pesanan berhasil. Periksa email Anda untuk membuka e-ticket.'
+            : 'Pesanan tercatat, tetapi email gagal dikirim. Hubungi panitia untuk kirim ulang.'
+        );
     }
 
     private function createOrder(
@@ -153,16 +175,26 @@ class TicketOrderController extends Controller
         });
 
         if ($order->isPending()) {
-            ExpireTicketOrder::dispatch($order)->afterCommit();
+            ExpireTicketOrder::dispatch($order)
+                ->delay($order->expires_at)
+                ->afterCommit();
         }
 
         return $order;
     }
 
-    private function sendTicketLinks(TicketOrder $order): void
+    private function sendTicketLinks(TicketOrder $order): bool
     {
-        $links = $order->tickets()->get()->map(function (Ticket $ticket) use ($order): string {
+        $order->loadMissing(['event', 'tickets', 'user']);
+
+        $links = $order->tickets->map(function (Ticket $ticket) use ($order): string {
             $token = hash_hmac('sha256', $ticket->id, config('app.key'));
+
+            if ($ticket->token_hash === null) {
+                $ticket->forceFill([
+                    'token_hash' => hash('sha256', $token),
+                ])->save();
+            }
 
             return route('event.eticket', [
                 'event_subdomain' => $order->event->subdomain,
@@ -173,15 +205,35 @@ class TicketOrderController extends Controller
         try {
             Mail::to($order->email_pembeli ?? $order->user?->email)
                 ->send(new TicketLinksMail($order, $links));
+
+            return true;
         } catch (\Throwable $e) {
             Log::error('Gagal mengirim tautan tiket', [
                 'order_id' => $order->id,
                 'message' => $e->getMessage(),
             ]);
+
+            return false;
         }
     }
 
-    public function pay(Event $event, TicketOrder $order): JsonResponse
+    public function resend(Event $event, TicketOrder $order): RedirectResponse
+    {
+        $this->authorizeEventAccess($event, 'orders');
+
+        abort_unless($order->event_id === $event->id, 404);
+        abort_unless($order->isPaid(), 422);
+
+        return $this->sendTicketLinks($order)
+            ? back()->with('success', 'Email tiket sudah dikirim ulang.')
+            : back()->with('error', 'Email gagal dikirim. Periksa konfigurasi email.');
+    }
+
+    public function pay(
+        Request $request,
+        Event $event,
+        TicketOrder $order
+    ): JsonResponse|RedirectResponse
     {
         $this->authorizeEventAccess($event, 'orders');
 
@@ -200,17 +252,26 @@ class TicketOrderController extends Controller
         });
 
         if (! $paid) {
-            return response()->json([
-                'message' => 'Pesanan tidak dapat dibayar.',
-            ], 422);
+            $message = 'Pesanan tidak dapat dibayar. Periksa status terbarunya.';
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message], 422)
+                : back()->with('error', $message);
         }
 
-        $this->sendTicketLinks($order->refresh());
+        $sent = $this->sendTicketLinks($order->refresh());
 
-        return response()->json([
-            'message' => 'Pembayaran pesanan dikonfirmasi',
-            'data' => $order->refresh(),
-        ]);
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Pembayaran pesanan dikonfirmasi',
+                'data' => $order,
+                'email_sent' => $sent,
+            ]);
+        }
+
+        return $sent
+            ? back()->with('success', 'Pembayaran dikonfirmasi dan tiket dikirim.')
+            : back()->with('error', 'Pembayaran sudah tercatat, tetapi email gagal dikirim. Gunakan Kirim ulang tiket.');
     }
 
     public function cancel(Event $event, TicketOrder $order): JsonResponse

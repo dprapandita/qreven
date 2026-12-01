@@ -1,4 +1,5 @@
-<!DOCTYPE html>
+@php use App\Enums\TicketStatus; @endphp
+    <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="utf-8">
@@ -7,8 +8,10 @@
     <title>E-Tiket · {{ $event->nama_event }} · {{ config('app.name', 'Qreven') }}</title>
     <meta name="description" content="Tiket masuk untuk {{ $event->nama_event }}">
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700|space-grotesk:500,600,700|jetbrains-mono:400,500,600&display=swap" rel="stylesheet">
-    <x-theme-init />
+    <link
+        href="https://fonts.bunny.net/css?family=inter:400,500,600,700|space-grotesk:500,600,700|jetbrains-mono:400,500,600&display=swap"
+        rel="stylesheet">
+    <x-theme-init/>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @include('partials.event-style')
 </head>
@@ -18,20 +21,21 @@
     <div class="mx-auto flex h-16 max-w-md items-center justify-between px-5">
         <div class="flex items-center gap-2.5">
             <span class="grid size-8 place-items-center rounded border border-ink bg-accent text-ink">
-                <x-icon name="qr" class="size-4" />
+                <x-icon name="qr" class="size-4"/>
             </span>
-            <span class="font-display text-base font-bold tracking-tight text-ink">{{ config('app.name', 'Qreven') }}</span>
+            <span
+                class="font-display text-base font-bold tracking-tight text-ink">{{ config('app.name', 'Qreven') }}</span>
         </div>
-        <x-theme-toggle />
+        <x-theme-toggle/>
     </div>
 </header>
 
 <main class="mx-auto max-w-md px-5 py-10">
     @php
         $statusLabel = match ($ticket->status) {
-            \App\Enums\TicketStatus::Valid => 'Belum check-in',
-            \App\Enums\TicketStatus::CheckedIn => 'Sudah check-in',
-            \App\Enums\TicketStatus::Cancelled => 'Dibatalkan',
+            TicketStatus::Valid => 'Belum check-in',
+            TicketStatus::CheckedIn => 'Sudah check-in',
+            TicketStatus::Cancelled => 'Dibatalkan',
         };
         $buyerName = $ticket->ticketOrder->nama_pembeli ?? $ticket->ticketOrder->user?->name;
     @endphp
@@ -56,14 +60,22 @@
             </div>
             <div class="flex items-center justify-between gap-4 py-3">
                 <span class="font-mono text-xs text-muted">Status</span>
-                <span class="badge {{ $ticket->status === \App\Enums\TicketStatus::Valid ? 'badge-green' : 'badge-red' }}">{{ $statusLabel }}</span>
+                <span
+                    class="badge {{ $ticket->status === TicketStatus::Valid ? 'badge-green' : 'badge-red' }}">{{ $statusLabel }}</span>
             </div>
         </div>
 
-        <a href="{{ route('event.eticket.scan', ['event_subdomain' => $event->subdomain, 'token' => $token]) }}" class="btn btn-primary mt-8 flex w-full items-center justify-center gap-2 py-3 text-base">
-            <x-icon name="qr" class="size-5" />
-            Scan QR di pintu
-        </a>
+        @if($ticket->checked_in_at)
+            <p class="mt-6 font-semibold">
+                Sudah check-in pukul
+                {{ $ticket->checked_in_at->timezone($event->timezone ?: 'UTC')->format('H:i T') }}.
+            </p>
+        @else
+            <a href="{{ route('event.eticket.scan', ['event_subdomain' => $event->subdomain, 'token' => $token]) }}" class="btn btn-primary mt-8 flex w-full items-center justify-center gap-2 py-3 text-base">
+                <x-icon name="qr" class="size-5" />
+                Scan QR di pintu
+            </a>
+        @endif
     </div>
 </main>
 

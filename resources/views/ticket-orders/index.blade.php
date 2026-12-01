@@ -25,18 +25,40 @@
     @else
         <div class="overflow-x-auto">
             <table class="data-table">
-                <thead><tr><th>ID</th><th>Pembeli</th><th>Total</th><th>Status</th><th>Tanggal</th></tr></thead>
+                <thead><tr><th>ID</th><th>Pembeli</th><th>Total</th><th>Status</th><th>Tanggal</th><th>Aksi</th></tr></thead>
                 <tbody>
                 @foreach($ticketOrders as $o)
                     <tr>
                         <td class="font-mono text-xs font-semibold text-ink">#{{ \Illuminate\Support\Str::limit($o->id, 8, '') }}</td>
                         <td>
-                            <p class="font-semibold text-ink">{{ $o->user->name ?? '—' }}</p>
-                            <p class="text-xs text-muted">{{ $o->user->email ?? '' }}</p>
+                            <<p class="font-semibold text-ink">
+                                {{ $o->nama_pembeli ?? $o->user?->name ?? '—' }}
+                            </p>
+
+                            <p class="text-xs text-muted">
+                                {{ $o->email_pembeli ?? $o->user?->email ?? '—' }}
+                            </p>
                         </td>
                         <td class="font-mono text-sm font-semibold text-ink"><x-money :value="$o->total_harga ?? 0" /></td>
                         <td><x-badge :status="$o->status_pembayaran ?? null" /></td>
                         <td class="whitespace-nowrap text-xs text-muted"><x-date :value="$o->created_at ?? null" /></td>
+                        <td>
+                            @if($o->isPending())
+                                <form method="POST" action="{{ route('orders.pay', [$event, $o]) }}">
+                                    @csrf
+                                    <button type="submit" class="btn-primary btn-sm">
+                                        Konfirmasi pembayaran
+                                    </button>
+                                </form>
+                            @elseif($o->isPaid())
+                                <form method="POST" action="{{ route('orders.resend', [$event, $o]) }}">
+                                    @csrf
+                                    <button type="submit" class="btn-secondary btn-sm">
+                                        Kirim ulang tiket
+                                    </button>
+                                </form>
+                            @endif
+                        </td>
                     </tr>
                 @endforeach
                 </tbody>

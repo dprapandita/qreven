@@ -1,14 +1,37 @@
 <div class="grid gap-6">
-    <x-field name="name" label="Nama booth" required>
-        <input id="name" name="name" class="input" value="{{ old('name', $booth->name ?? '') }}" placeholder="Contoh: Booth A1" required>
+    <x-field name="nama_booth" label="Nama booth" required>
+        <input
+            id="nama_booth"
+            name="nama_booth"
+            type="text"
+            class="input"
+            value="{{ old('nama_booth', $booth->nama_booth ?? '') }}"
+            placeholder="Contoh: Booth A1"
+            maxlength="255"
+            required
+        >
     </x-field>
-    <x-field name="location" label="Lokasi / zona" help="Posisi booth di area event.">
-        <input id="location" name="location" class="input" value="{{ old('location', $booth->location ?? '') }}" placeholder="Hall utama, dekat pintu masuk">
+
+    <x-field name="harga" label="Harga sewa (Rp)" required>
+        <input
+            id="harga"
+            name="harga"
+            type="number"
+            class="input"
+            min="0"
+            step="0.01"
+            value="{{ old('harga', $booth->harga ?? 0) }}"
+            required
+        >
     </x-field>
-    <x-field name="price" label="Harga sewa (Rp)" required>
-        <input id="price" name="price" type="number" min="0" step="1000" class="input" value="{{ old('price', $booth->price ?? 0) }}" required>
-    </x-field>
-    <x-field name="description" label="Keterangan">
-        <textarea id="description" name="description" rows="3" class="input" placeholder="Ukuran, fasilitas listrik, dan sebagainya.">{{ old('description', $booth->description ?? '') }}</textarea>
+
+    <x-field name="deskripsi" label="Keterangan">
+        <textarea
+            id="deskripsi"
+            name="deskripsi"
+            rows="3"
+            class="input"
+            placeholder="Contoh: Booth 3 × 3 meter di dekat pintu masuk, termasuk meja dan listrik."
+        >{{ old('deskripsi', $booth->deskripsi ?? '') }}</textarea>
     </x-field>
 </div>

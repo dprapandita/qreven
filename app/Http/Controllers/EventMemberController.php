@@ -9,14 +9,21 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class EventMemberController extends Controller
 {
-    public function index(Event $event): Collection
-    {
+    public function index(
+        Request $request,
+        Event $event
+    ): Collection|View {
         $this->authorizeEventAccess($event, 'members');
 
-        return $event->members()->orderBy('name')->get();
+        $members = $event->members()->orderBy('name')->get();
+
+        return $request->expectsJson()
+            ? $members
+            : view('members.index', compact('event', 'members'));
     }
 
     public function store(Request $request, Event $event): JsonResponse

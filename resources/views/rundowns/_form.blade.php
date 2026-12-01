@@ -1,20 +1,48 @@
-@php $dt = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('Y-m-d\TH:i') : ''; @endphp
 <div class="grid gap-6">
-    <x-field name="title" label="Judul sesi" required>
-        <input id="title" name="title" class="input" value="{{ old('title', $rundown->title ?? '') }}" placeholder="Contoh: Pembukaan & keynote" required>
+    <x-field name="nama_kegiatan" label="Nama kegiatan" required>
+        <input
+            id="nama_kegiatan"
+            name="nama_kegiatan"
+            type="text"
+            class="input"
+            value="{{ old('nama_kegiatan', $rundown->nama_kegiatan ?? '') }}"
+            placeholder="Contoh: Pembukaan acara"
+            maxlength="255"
+            required
+        >
     </x-field>
-    <x-field name="speaker" label="Pembicara / pengisi acara">
-        <input id="speaker" name="speaker" class="input" value="{{ old('speaker', $rundown->speaker ?? '') }}">
-    </x-field>
+
     <div class="grid gap-6 sm:grid-cols-2">
-        <x-field name="starts_at" label="Mulai" required>
-            <input id="starts_at" name="starts_at" type="datetime-local" class="input" value="{{ old('starts_at', $dt($rundown->starts_at ?? null)) }}" required>
+        <x-field name="waktu_mulai" label="Waktu mulai" required>
+            <input
+                id="waktu_mulai"
+                name="waktu_mulai"
+                type="datetime-local"
+                class="input"
+                value="{{ old('waktu_mulai', ($rundown->waktu_mulai ?? null)?->format('Y-m-d\TH:i')) }}"
+                required
+            >
         </x-field>
-        <x-field name="ends_at" label="Selesai">
-            <input id="ends_at" name="ends_at" type="datetime-local" class="input" value="{{ old('ends_at', $dt($rundown->ends_at ?? null)) }}">
+
+        <x-field name="waktu_selesai" label="Waktu selesai" required>
+            <input
+                id="waktu_selesai"
+                name="waktu_selesai"
+                type="datetime-local"
+                class="input"
+                value="{{ old('waktu_selesai', ($rundown->waktu_selesai ?? null)?->format('Y-m-d\TH:i')) }}"
+                required
+            >
         </x-field>
     </div>
-    <x-field name="description" label="Keterangan">
-        <textarea id="description" name="description" rows="3" class="input">{{ old('description', $rundown->description ?? '') }}</textarea>
+
+    <x-field name="deskripsi" label="Keterangan">
+        <textarea
+            id="deskripsi"
+            name="deskripsi"
+            rows="3"
+            class="input"
+            placeholder="Contoh: Sambutan ketua panitia di panggung utama."
+        >{{ old('deskripsi', $rundown->deskripsi ?? '') }}</textarea>
     </x-field>
 </div>
