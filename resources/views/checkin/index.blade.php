@@ -29,7 +29,7 @@
             </span>
             <div>
                 <h2 class="font-display text-base font-bold text-ink">Validasi Tiket</h2>
-                <p class="text-xs text-muted">Masukkan kode tiket peserta (UUID).</p>
+                <p class="text-xs text-muted">Masukkan kode tiket peserta (contoh: efest001).</p>
             </div>
         </div>
 
@@ -49,7 +49,7 @@
                 <x-field name="kode_tiket" label="Kode tiket" required>
                     <div class="flex flex-col gap-3 sm:flex-row">
                         <input id="kode_tiket" name="kode_tiket" value="{{ old('kode_tiket') }}" autofocus autocomplete="off" required
-                               class="input flex-1 py-3 font-mono text-sm font-semibold" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+                               class="input flex-1 py-3 font-mono text-sm font-semibold" placeholder="efest001">
                         <button type="submit" class="btn-accent px-6 py-3"><x-icon name="check" class="size-4" /> Check-in</button>
                     </div>
                 </x-field>

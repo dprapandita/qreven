@@ -19,7 +19,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class TicketOrderController extends Controller
@@ -121,6 +120,8 @@ class TicketOrderController extends Controller
         ?string $email = null,
     ): TicketOrder {
         $order = DB::transaction(function () use ($event, $ticketTypeId, $jumlah, $userId, $nama, $email): TicketOrder {
+            Event::query()->whereKey($event->id)->lockForUpdate()->first();
+
             $type = $event->ticketTypes()
                 ->whereKey($ticketTypeId)
                 ->lockForUpdate()
@@ -156,11 +157,14 @@ class TicketOrderController extends Controller
                 'subtotal' => $total,
             ]);
 
+            $prefix = Ticket::codePrefixFor($event);
+            $nextSequence = Ticket::nextSequenceForPrefix($prefix);
+
             for ($i = 0; $i < $jumlah; $i++) {
                 $ticket = Ticket::create([
                     'ticket_order_id' => $order->id,
                     'ticket_type_id' => $type->id,
-                    'kode_tiket' => Str::uuid(),
+                    'kode_tiket' => Ticket::formatCode($prefix, $nextSequence + $i),
                     'status' => TicketStatus::Valid->value,
                 ]);
 

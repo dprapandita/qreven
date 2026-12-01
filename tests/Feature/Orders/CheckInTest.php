@@ -155,7 +155,7 @@ it('renders the last checked-in ticket result after html form check-in', functio
         ->followingRedirects()
         ->post('http://localhost/check-in', [
             'event_id' => $event->id,
-            'kode_tiket' => $ticket->kode_tiket,
+            'kode_tiket' => strtoupper($ticket->kode_tiket),
         ])
         ->assertOk()
         ->assertSee('Check-in berhasil.')

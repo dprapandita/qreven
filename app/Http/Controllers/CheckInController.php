@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -156,8 +157,11 @@ class CheckInController extends Controller
     private function performCheckIn(Event $event, string $code): Ticket
     {
         return DB::transaction(function () use ($event, $code): Ticket {
+            $normalized = trim($code);
+            $candidates = array_values(array_unique([$normalized, Str::lower($normalized)]));
+
             $ticket = Ticket::query()
-                ->where('kode_tiket', $code)
+                ->whereIn('kode_tiket', $candidates)
                 ->whereHas('ticketOrder', fn ($query) => $query->where('event_id', $event->id))
                 ->lockForUpdate()
                 ->first();

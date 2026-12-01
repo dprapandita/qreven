@@ -266,3 +266,42 @@ it('forbids a non-member from viewing event orders', function () {
         ->getJson(route('orders.index', $event))
         ->assertNotFound();
 });
+
+it('generates short sequential ticket codes prefixed by the event subdomain', function () {
+    $owner = User::factory()->create();
+    $event = Event::factory()->for($owner)->published()->create([
+        'nama_event' => 'E-Fest 2026',
+        'subdomain' => 'efest',
+    ]);
+    $ticketType = TicketType::factory()->for($event)->create([
+        'harga' => 0,
+        'kuota' => 10,
+        'capacity' => 10,
+    ]);
+    $buyer = User::factory()->create();
+
+    $this->actingAs($buyer)
+        ->postJson('http://efest.localhost/orders', [
+            'ticket_type_id' => $ticketType->id,
+            'jumlah' => 2,
+        ])
+        ->assertCreated();
+
+    $this->actingAs($buyer)
+        ->postJson('http://efest.localhost/orders', [
+            'ticket_type_id' => $ticketType->id,
+            'jumlah' => 1,
+        ])
+        ->assertCreated();
+
+    $codes = $event->ticketOrders()
+        ->with('tickets')
+        ->get()
+        ->flatMap->tickets
+        ->pluck('kode_tiket')
+        ->sort()
+        ->values()
+        ->all();
+
+    expect($codes)->toBe(['efest001', 'efest002', 'efest003']);
+});
