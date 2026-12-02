@@ -18,7 +18,7 @@
         <input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus autocomplete="off" class="input" placeholder="kamu@email.com">
     </x-field>
     <x-field name="password" label="Kata sandi">
-        <input id="password" name="password" type="password" required autocomplete="off" class="input" placeholder="••••••••">
+        <x-password-input id="password" name="password" placeholder="••••••••" />
     </x-field>
 
     <label class="flex items-center gap-2 text-sm text-muted">

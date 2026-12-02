@@ -18,10 +18,10 @@
     </x-field>
     <div class="grid gap-5 sm:grid-cols-2">
         <x-field name="password" label="Kata sandi">
-            <input id="password" name="password" type="password" required autocomplete="off" class="input" placeholder="Min. 8 karakter">
+            <x-password-input id="password" name="password" placeholder="Min. 8 karakter" />
         </x-field>
         <x-field name="password_confirmation" label="Ulangi kata sandi">
-            <input id="password_confirmation" name="password_confirmation" type="password" required autocomplete="off" class="input" placeholder="Ulangi sandi">
+            <x-password-input id="password_confirmation" name="password_confirmation" placeholder="Ulangi sandi" />
         </x-field>
     </div>
 

@@ -143,6 +143,10 @@ html.dark {
     @apply block w-full rounded-md border border-line bg-surface px-3.5 py-2 text-sm text-ink placeholder:text-muted/70
            transition-colors duration-150 focus:border-ink focus:outline-none;
   }
+  .input::-ms-reveal,
+  .input::-ms-clear {
+    display: none;
+  }
   .label {
     @apply block text-xs font-semibold uppercase tracking-wider text-ink;
   }
