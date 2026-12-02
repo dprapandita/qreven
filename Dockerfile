@@ -37,5 +37,5 @@ COPY --from=assets /srv/app/public/build /srv/app/public/build
 RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/public bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache
 USER www-data
-EXPOSE 8000
-CMD ["sh", "-ec", "php artisan migrate --force && php artisan db:seed --force && exec php artisan serve --host=0.0.0.0 --port=8000 --no-reload"]
+EXPOSE 8080
+CMD ["sh", "-ec", "php artisan migrate --force && exec php artisan serve --host=0.0.0.0 --port=8080 --no-reload"]
