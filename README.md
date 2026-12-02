@@ -1,86 +1,38 @@
 # Qreven
 
-Qreven adalah aplikasi web untuk penyelenggara event. Proyek ini dirancang untuk mengelola acara, tiket, booth, pesanan, dan rundown dalam satu tempat. Penyelenggara dapat memantau event melalui dashboard, sedangkan halaman untuk pengunjung dan alur transaksi masih dikembangkan.
+Qreven adalah aplikasi pengelolaan event berbasis Laravel. Penyelenggara dapat menerbitkan halaman acara di subdomain sendiri, mengatur tiket dan booth, serta mencatat kehadiran. Peserta dapat memesan tiket tanpa membuat akun dan membuka e-ticket melalui tautan yang dikirim ke email.
 
-## Fitur yang sudah tersedia
+## Fitur
 
-- Registrasi dan login menggunakan email dan kata sandi.
-- Login melalui Google dan GitHub menggunakan Laravel Socialite, jika kredensial OAuth sudah dikonfigurasi.
-- Dashboard yang menampilkan jumlah event milik pengguna, pesanan tiket yang menunggu pembayaran, jumlah booth, dan event terbaru.
-- Model dan migrasi untuk event, jenis tiket, pesanan tiket, tiket, booth, pemesanan booth, dan rundown.
-- Controller untuk sejumlah operasi pengelolaan event, tiket, booth, dan check-in.
+### Halaman event dan pemesanan tiket
 
-> **Status proyek:** Belum semua controller CRUD terhubung ke route web. Fitur pemesanan, pembayaran, dan check-in belum seluruhnya dapat digunakan melalui antarmuka. Subdomain khusus untuk tiap event masih direncanakan.
+- Setiap event memiliki halaman publik di subdomain tersendiri, misalnya `festival.localhost` saat dijalankan secara lokal.
+- Peserta dapat memilih jenis dan jumlah tiket, lalu memesan dengan nama dan alamat email.
+- Tiket gratis langsung berstatus lunas. Untuk tiket berbayar, penyelenggara mengonfirmasi pembayaran sebelum tautan e-ticket dikirim.
+- Setiap tiket memiliki tautan sendiri. Jika peserta memesan dua tiket sekaligus, email pesanan memuat dua tautan e-ticket.
 
-## Alur aplikasi
+### Dashboard penyelenggara
 
-Penyelenggara mendaftar atau login, lalu masuk ke dashboard. Setiap event terhubung ke pemiliknya dan dapat memiliki jenis tiket, booth, serta rundown. Struktur data pesanan tiket dan pemesanan booth sudah disiapkan untuk pengembangan alur peserta dan transaksi.
+- Penyelenggara dapat masuk dengan email dan kata sandi, atau melalui Google dan GitHub jika OAuth sudah dikonfigurasi.
+- Dashboard menampilkan jumlah event, pesanan yang menunggu pembayaran, jumlah booth, dan event terbaru.
+- Penyelenggara dapat mengelola detail event, menyusun rundown, serta menentukan harga dan kuota tiap jenis tiket.
+- Dari daftar pesanan, pengelola dapat mengonfirmasi pembayaran, membatalkan pesanan, dan mengirim ulang email untuk pesanan yang sudah lunas.
 
-## Teknologi
+### Booth dan tim event
 
-| Bagian | Teknologi |
-|---|---|
-| Backend | PHP 8.3+ dan Laravel 13 |
-| Antarmuka | Blade, Tailwind CSS, Vite |
-| Login sosial | Laravel Socialite |
-| Database | MariaDB |
+- Penyelenggara menentukan booth yang tersedia pada setiap event.
+- Pengguna yang sudah login dapat mengajukan pemesanan booth. Pengelola event dapat menyetujui, menolak, atau membatalkan pengajuan.
+- Penyelenggara dapat menambahkan dan menghapus anggota tim. Hak akses pengelolaan diperiksa per event.
 
-## Menjalankan secara lokal
+### Check-in di lokasi
 
-Siapkan PHP, Composer, Node.js/npm, dan MariaDB. Dari direktori proyek, jalankan:
+- Petugas menampilkan QR lokasi yang memiliki masa berlaku. Peserta membuka e-ticket di ponsel, lalu memindai QR tersebut untuk mencatat kehadiran.
+- Petugas juga dapat melakukan check-in manual dengan memasukkan kode tiket.
+- Qreven mencatat waktu check-in dan mencegah tiket yang sama digunakan dua kali.
 
-```bash
-composer install
-cp .env.example .env
-php artisan key:generate
-npm install
-```
+## Alur peserta
 
-Atur koneksi database di file `.env`:
-
-```dotenv
-APP_NAME=Qreven
-APP_URL=http://localhost:8000
-
-DB_CONNECTION=mariadb
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=qreven
-DB_USERNAME=qreven
-DB_PASSWORD=isi_password_lokal
-```
-
-Buat database dan pengguna MariaDB sesuai konfigurasi tersebut. Setelah itu, jalankan:
-
-```bash
-php artisan migrate
-npm run build
-php artisan serve
-```
-
-Buka `http://localhost:8000/register` untuk membuat akun. Saat mengembangkan tampilan, jalankan `npm run dev` di terminal lain.
-
-### Login Google dan GitHub
-
-Login sosial bersifat opsional. Isi variabel berikut di `.env` jika ingin menggunakannya:
-
-```dotenv
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-GOOGLE_REDIRECT_URI=http://localhost:8000/auth/google/callback
-
-GITHUB_CLIENT_ID=
-GITHUB_CLIENT_SECRET=
-GITHUB_REDIRECT_URI=http://localhost:8000/auth/github/callback
-```
-
-Daftarkan URL callback yang sama pada pengaturan OAuth Google dan GitHub.
-
-## Struktur proyek
-
-- `app/Models` — model data dan relasinya.
-- `app/Http/Controllers` — autentikasi, dashboard, dan logika fitur event.
-- `database/migrations` — struktur tabel database.
-- `resources/views` — halaman Blade.
-- `routes/web.php` — route web yang aktif.
-
+1. Buka halaman publik event dan pilih tiket.
+2. Isi nama, email, dan jumlah tiket, lalu kirim pesanan.
+3. Setelah pesanan berstatus lunas, buka tautan e-ticket dari email.
+4. Di lokasi acara, buka halaman pemindai dari e-ticket dan arahkan kamera ke QR yang ditampilkan petugas.
