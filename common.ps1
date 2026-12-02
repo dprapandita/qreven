@@ -3,7 +3,7 @@
 # Pilih 'podman' atau 'docker' untuk ketiga skrip.
 $ContainerEngine = 'podman'
 
-$AppUrl       = if ($env:APP_URL)       { $env:APP_URL }       else { 'http://127.0.0.1:8080' }
+$AppUrl       = if ($env:APP_URL)       { $env:APP_URL }       else { 'http://127.0.0.1:8081' }
 $script:Fail  = 0
 
 function Ok($m)    { Write-Host '  [OK]   ' -ForegroundColor Green  -NoNewline; Write-Host $m }

@@ -5,12 +5,12 @@ services:
         build: .
         command: ["sh", "-ec", "php artisan migrate --force && exec php artisan serve --host=0.0.0.0 --port=8000 --no-reload"]
         ports:
-            - "127.0.0.1:8080:8000"
+            - "127.0.0.1:8081:8000"
         environment:
             APP_NAME: Qreven
             APP_ENV: local
             APP_DEBUG: "false"
-            APP_URL: http://localhost:8080
+            APP_URL: http://localhost:8081
             APP_KEY: ${APP_KEY:?Isi APP_KEY Laravel di .env}
             DB_CONNECTION: mariadb
             DB_HOST: db
@@ -38,6 +38,9 @@ services:
                 condition: service_healthy
         volumes:
             - app-storage:/srv/app/storage
+        networks:
+            - frontend
+            - backend
     db:
         image: mariadb:13.0.2
         environment:
@@ -47,6 +50,8 @@ services:
             MARIADB_RANDOM_ROOT_PASSWORD: "yes"
         volumes:
             - mysql-data:/var/lib/mysql
+        networks:
+            - backend
         healthcheck:
             test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
             interval: 5s
