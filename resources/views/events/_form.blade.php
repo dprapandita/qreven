@@ -32,7 +32,15 @@
 
     <div class="grid gap-6 sm:grid-cols-2">
         <x-field name="tanggal_mulai" label="Mulai" required>
-            <input id="tanggal_mulai" name="tanggal_mulai" type="datetime-local" class="input" value="{{ old('tanggal_mulai', $dt($event->tanggal_mulai ?? null)) }}" required>
+            <input
+                id="tanggal_mulai"
+                name="tanggal_mulai"
+                type="datetime-local"
+                class="input"
+                @if(! isset($event)) min="{{ now()->format('Y-m-d\TH:i') }}" data-min-now="true" @endif
+                value="{{ old('tanggal_mulai', $dt($event->tanggal_mulai ?? null)) }}"
+                required
+            >
         </x-field>
         <x-field name="tanggal_selesai" label="Tanggal selesai" required>
             <input
@@ -40,6 +48,7 @@
                 name="tanggal_selesai"
                 type="datetime-local"
                 class="input"
+                min="{{ old('tanggal_mulai', $dt($event->tanggal_mulai ?? null)) ?: now()->format('Y-m-d\TH:i') }}"
                 value="{{ old('tanggal_selesai', $dt($event->tanggal_selesai ?? null)) }}"
                 required
             >
@@ -53,3 +62,36 @@
         </select>
     </x-field>
 </div>
+
+@push('scripts')
+<script>
+    (() => {
+        const startInput = document.getElementById('tanggal_mulai');
+        const endInput = document.getElementById('tanggal_selesai');
+
+        if (!startInput || !endInput) {
+            return;
+        }
+
+        const toLocalInputValue = (date) => {
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+        };
+
+        if (startInput.dataset.minNow === 'true') {
+            startInput.min = toLocalInputValue(new Date());
+        }
+
+        const syncEndMin = () => {
+            if (startInput.value) {
+                endInput.min = startInput.value;
+            } else if (startInput.min) {
+                endInput.min = startInput.min;
+            }
+        };
+
+        startInput.addEventListener('change', syncEndMin);
+        syncEndMin();
+    })();
+</script>
+@endpush

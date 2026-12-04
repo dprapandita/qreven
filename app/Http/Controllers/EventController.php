@@ -40,7 +40,7 @@ class EventController extends Controller
             'subdomain' => Str::slug((string) $request->input('subdomain')),
         ]);
 
-        $data = $request->validate($this->rules());
+        $data = $request->validate($this->rules(), $this->validationMessages());
 
         $data['user_id'] = $request->user()->id;
         $data['timezone'] = $data['timezone'] ?? 'UTC';
@@ -60,7 +60,7 @@ class EventController extends Controller
             'subdomain' => Str::slug((string) $request->input('subdomain')),
         ]);
 
-        $data = $request->validate($this->rules($event));
+        $data = $request->validate($this->rules($event), $this->validationMessages());
 
         $event->update($data);
 
@@ -83,6 +83,12 @@ class EventController extends Controller
      */
     private function rules(?Event $event = null): array
     {
+        $startRules = ['required', 'date'];
+
+        if ($event === null) {
+            $startRules[] = 'after_or_equal:today';
+        }
+
         return [
             'nama_event' => ['required', 'string', 'max:255'],
             'subdomain' => [
@@ -95,10 +101,21 @@ class EventController extends Controller
             ],
             'deskripsi' => ['nullable', 'string'],
             'lokasi' => ['required', 'string', 'max:255'],
-            'tanggal_mulai' => ['required', 'date'],
+            'tanggal_mulai' => $startRules,
             'tanggal_selesai' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
             'timezone' => ['nullable', 'timezone'],
             'status' => ['nullable', Rule::enum(EventStatus::class)],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function validationMessages(): array
+    {
+        return [
+            'tanggal_mulai.after_or_equal' => 'Tanggal mulai tidak boleh di masa lalu.',
+            'tanggal_selesai.after_or_equal' => 'Tanggal selesai harus sama atau setelah tanggal mulai.',
         ];
     }
 

@@ -15,8 +15,8 @@ function eventPayload(array $overrides = []): array
         'subdomain' => 'konser-baru',
         'deskripsi' => 'Deskripsi',
         'lokasi' => 'Jakarta',
-        'tanggal_mulai' => '2026-12-01 10:00:00',
-        'tanggal_selesai' => '2026-12-02 10:00:00',
+        'tanggal_mulai' => now()->addDay()->format('Y-m-d H:i:s'),
+        'tanggal_selesai' => now()->addDays(2)->format('Y-m-d H:i:s'),
     ], $overrides);
 }
 
@@ -47,7 +47,8 @@ it('rejects invalid event input', function (array $overrides) {
     'missing subdomain' => [['subdomain' => '']],
     'reserved subdomain' => [['subdomain' => 'admin']],
     'subdomain is too long' => [['subdomain' => str_repeat('a', 64)]],
-    'end date before start' => [['tanggal_selesai' => '2026-11-30 10:00:00']],
+    'start date in the past' => [['tanggal_mulai' => now()->subDay()->format('Y-m-d H:i:s')]],
+    'end date before start' => [['tanggal_selesai' => now()->format('Y-m-d H:i:s')]],
 ]);
 
 it('rejects a duplicate subdomain', function () {
@@ -183,4 +184,21 @@ it('lets only the owner manage event members', function () {
         'event_id' => $event->id,
         'user_id' => $newMember->id,
     ]);
+});
+
+it('shows an Indonesian error when creating an event with a past start date and sets min attribute on create form', function () {
+    $owner = User::factory()->create();
+
+    $this->actingAs($owner)
+        ->get(route('events.create'))
+        ->assertOk()
+        ->assertSee('data-min-now="true"', false);
+
+    $this->actingAs($owner)
+        ->post(route('events.store'), eventPayload([
+            'tanggal_mulai' => now()->subDay()->format('Y-m-d H:i:s'),
+        ]))
+        ->assertSessionHasErrors([
+            'tanggal_mulai' => 'Tanggal mulai tidak boleh di masa lalu.',
+        ]);
 });
