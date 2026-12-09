@@ -8,8 +8,10 @@ use App\Http\Controllers\BoothController;
 use App\Http\Controllers\CheckInController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\EventInvitationController;
 use App\Http\Controllers\EventMemberController;
 use App\Http\Controllers\EventPublicController;
+use App\Http\Controllers\PasswordSetupController;
 use App\Http\Controllers\RundownController;
 use App\Http\Controllers\SocialiteController;
 use App\Http\Controllers\TicketOrderController;
@@ -17,7 +19,6 @@ use App\Http\Controllers\TicketTypeController;
 use App\Http\Controllers\VenueQrController;
 use App\Models\Event;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Schema;
 
 Route::get('/', function () {
 
@@ -61,6 +62,20 @@ Route::domain('{event_subdomain}.'.config('events.base_domain'))->group(function
         Route::post('/booth-bookings/{booking}/cancel', [BoothBookingController::class, 'cancelOwn'])
             ->name('event.booth-bookings.cancel');
     });
+});
+
+Route::get('/invitations/{token}', [EventInvitationController::class, 'show'])
+    ->middleware('throttle:30,1')
+    ->name('invitations.show');
+Route::post('/invitations/{token}/accept', [EventInvitationController::class, 'accept'])
+    ->middleware('throttle:10,1')
+    ->name('invitations.accept');
+
+Route::middleware('signed')->group(function () {
+    Route::get('/atur-kata-sandi/{user}', [PasswordSetupController::class, 'show'])->name('password.setup');
+    Route::post('/atur-kata-sandi/{user}', [PasswordSetupController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('password.setup.store');
 });
 
 Route::middleware('guest')->group(function () {
@@ -140,5 +155,13 @@ Route::middleware('auth')->group(function () {
         Route::get('/members', [EventMemberController::class, 'index'])->name('members.index');
         Route::post('/members', [EventMemberController::class, 'store'])->name('members.store');
         Route::delete('/members/{user}', [EventMemberController::class, 'destroy'])->name('members.destroy');
+        Route::post('/invitations', [EventInvitationController::class, 'store'])
+            ->middleware('throttle:10,1')
+            ->name('invitations.store');
+        Route::post('/invitations/{invitation}/resend', [EventInvitationController::class, 'resend'])
+            ->middleware('throttle:6,1')
+            ->name('invitations.resend');
+        Route::post('/invitations/{invitation}/revoke', [EventInvitationController::class, 'revoke'])
+            ->name('invitations.revoke');
     });
 });

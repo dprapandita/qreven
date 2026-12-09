@@ -27,8 +27,12 @@ class EventMemberController extends Controller
         }
 
         $roles = EventRole::cases();
+        $invitations = $event->invitations()
+            ->with(['invitedBy', 'acceptedBy'])
+            ->latest()
+            ->get();
 
-        return view('members.index', compact('event', 'members', 'roles'));
+        return view('members.index', compact('event', 'members', 'roles', 'invitations'));
     }
 
     public function store(Request $request, Event $event): JsonResponse|RedirectResponse

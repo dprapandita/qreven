@@ -1,38 +1,45 @@
 name: qreven
+
+x-app-environment: &app-environment
+    APP_NAME: Qreven
+    APP_ENV: local
+    APP_DEBUG: "false"
+    APP_URL: http://localhost:8081
+    APP_BASE_DOMAIN: localhost
+    APP_KEY: ${APP_KEY:?Isi APP_KEY Laravel di .env}
+    DB_CONNECTION: mariadb
+    DB_HOST: db
+    DB_PORT: "3306"
+    DB_DATABASE: qreven
+    DB_USERNAME: qreven
+    DB_PASSWORD: ${DB_PASSWORD:?Isi DB_PASSWORD di .env}
+    SESSION_DRIVER: database
+    SESSION_DOMAIN: localhost
+    CACHE_STORE: database
+    QUEUE_CONNECTION: database
+    DB_QUEUE_RETRY_AFTER: "120"
+    VENUE_QR_TTL: "60"
+    LOG_CHANNEL: stderr
+    MAIL_MAILER: smtp
+    MAIL_HOST: mailpit
+    MAIL_PORT: "1025"
+    MAIL_FROM_ADDRESS: tiket@qreven.test
+    MAIL_FROM_NAME: Qreven
+    GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+    GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+    GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI}
+    GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
+    GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET}
+    GITHUB_REDIRECT_URI: ${GITHUB_REDIRECT_URI}
+
 services:
     app:
         image: qreven:demo
         build: .
-        command: ["sh", "-ec", "php artisan migrate --force && exec php artisan serve --host=0.0.0.0 --port=8000 --no-reload"]
+        command: ["sh", "-ec", "php artisan migrate --force && exec php artisan serve --host=0.0.0.0 --port=8081 --no-reload"]
         ports:
-            - "127.0.0.1:8081:8000"
-        environment:
-            APP_NAME: Qreven
-            APP_ENV: local
-            APP_DEBUG: "false"
-            APP_URL: http://localhost:8081
-            APP_KEY: ${APP_KEY:?Isi APP_KEY Laravel di .env}
-            DB_CONNECTION: mariadb
-            DB_HOST: db
-            DB_PORT: "3306"
-            DB_DATABASE: qreven
-            DB_USERNAME: qreven
-            DB_PASSWORD: ${DB_PASSWORD:?Isi DB_PASSWORD di .env}
-            SESSION_DRIVER: database
-            CACHE_STORE: database
-            QUEUE_CONNECTION: sync
-            LOG_CHANNEL: stderr
-            MAIL_MAILER: smtp
-            MAIL_HOST: mailpit
-            MAIL_PORT: "1025"
-            MAIL_FROM_ADDRESS: tiket@qreven.test
-            MAIL_FROM_NAME: Qreven
-            GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
-            GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
-            GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI}
-            GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
-            GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET}
-            GITHUB_REDIRECT_URI: ${GITHUB_REDIRECT_URI}
+            - "127.0.0.1:8081:8081"
+        environment: *app-environment
         depends_on:
             db:
                 condition: service_healthy
@@ -41,6 +48,40 @@ services:
         networks:
             - frontend
             - backend
+        restart: unless-stopped
+        healthcheck:
+            test: ["CMD-SHELL", "php -r \"exit(@fsockopen('127.0.0.1', 8081) ? 0 : 1);\""]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 30s
+
+    worker:
+        image: qreven:demo
+        command:
+            - sh
+            - -ec
+            - |
+                trap 'exit 0' TERM INT
+                while true; do
+                    php artisan orders:expire-overdue || true
+                    php artisan queue:work --stop-when-empty --sleep=3 --tries=3 --timeout=60 || true
+                    sleep 5
+                done
+        environment: *app-environment
+        depends_on:
+            db:
+                condition: service_healthy
+            app:
+                condition: service_healthy
+        volumes:
+            - app-storage:/srv/app/storage
+        networks:
+            - frontend
+            - backend
+        restart: unless-stopped
+        stop_grace_period: 90s
+
     db:
         image: mariadb:13.0.2
         environment:

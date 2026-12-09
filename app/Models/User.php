@@ -52,4 +52,14 @@ class User extends Authenticatable
     {
         return $this->hasMany(BoothBooking::class);
     }
+
+    public function sentInvitations(): HasMany
+    {
+        return $this->hasMany(EventInvitation::class, 'invited_by');
+    }
+
+    public function acceptedInvitations(): HasMany
+    {
+        return $this->hasMany(EventInvitation::class, 'accepted_by');
+    }
 }

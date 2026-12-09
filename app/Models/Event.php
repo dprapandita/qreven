@@ -68,6 +68,11 @@ class Event extends Model
         return $this->hasMany(Rundown::class);
     }
 
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(EventInvitation::class);
+    }
+
     public function isOwnedBy(User $user): bool
     {
         return $this->user_id === $user->id;

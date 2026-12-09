@@ -19,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class TicketOrderController extends Controller
@@ -127,8 +128,19 @@ class TicketOrderController extends Controller
                 ->lockForUpdate()
                 ->first();
 
-            abort_if($type === null, 422, 'Jenis tiket tidak ditemukan untuk event ini.');
-            abort_if($jumlah > $type->kuota, 422, 'Kuota tiket tidak mencukupi.');
+            if ($type === null) {
+                throw ValidationException::withMessages([
+                    'ticket_type_id' => 'Jenis tiket tidak ditemukan untuk event ini.',
+                ]);
+            }
+
+            if ($jumlah > $type->kuota) {
+                throw ValidationException::withMessages([
+                    'ticket_type_id' => $type->kuota < 1
+                        ? "Tiket {$type->nama_tiket} sudah habis."
+                        : "Kuota tiket {$type->nama_tiket} tersisa {$type->kuota}, kurangi jumlah pesanan.",
+                ]);
+            }
 
             $unitPrice = Money::fromCents(Money::toCents((string) $type->harga));
             $total = Money::multiply((string) $type->harga, $jumlah);

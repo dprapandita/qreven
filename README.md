@@ -1,38 +1,163 @@
 # Qreven
 
-Qreven adalah aplikasi pengelolaan event berbasis Laravel. Penyelenggara dapat menerbitkan halaman acara di subdomain sendiri, mengatur tiket dan booth, serta mencatat kehadiran. Peserta dapat memesan tiket tanpa membuat akun dan membuka e-ticket melalui tautan yang dikirim ke email.
+Qreven adalah monolith Laravel + Blade untuk pengelolaan event: halaman publik per subdomain, penjualan tiket tamu, e-ticket privat, booth, rundown, tim event, dan check-in QR.
 
-## Fitur
+## Prasyarat
 
-### Halaman event dan pemesanan tiket
+- PHP 8.4 dan Composer 2
+- Node.js 20+ dan npm
+- MySQL/MariaDB (produksi lokal) atau SQLite (tes)
+- Docker + Docker Compose (opsional)
+- Mailpit atau SMTP lain untuk melihat email lokal
 
-- Setiap event memiliki halaman publik di subdomain tersendiri, misalnya `festival.localhost` saat dijalankan secara lokal.
-- Peserta dapat memilih jenis dan jumlah tiket, lalu memesan dengan nama dan alamat email.
-- Tiket gratis langsung berstatus lunas. Untuk tiket berbayar, penyelenggara mengonfirmasi pembayaran sebelum tautan e-ticket dikirim.
-- Setiap tiket memiliki tautan sendiri. Jika peserta memesan dua tiket sekaligus, email pesanan memuat dua tautan e-ticket.
+## Instalasi manual
 
-### Dashboard penyelenggara
+```bash
+cp .env.example .env
+composer install
+npm install
+php artisan key:generate
+```
 
-- Penyelenggara dapat masuk dengan email dan kata sandi, atau melalui Google dan GitHub jika OAuth sudah dikonfigurasi.
-- Dashboard menampilkan jumlah event, pesanan yang menunggu pembayaran, jumlah booth, dan event terbaru.
-- Penyelenggara dapat mengelola detail event, menyusun rundown, serta menentukan harga dan kuota tiap jenis tiket.
-- Dari daftar pesanan, pengelola dapat mengonfirmasi pembayaran, membatalkan pesanan, dan mengirim ulang email untuk pesanan yang sudah lunas.
+Atur koneksi database di `.env`, lalu:
 
-### Booth dan tim event
+```bash
+php artisan migrate
+php artisan db:seed          # hanya di local/testing; memuat DemoSeeder
+php artisan storage:link
+npm run build                # atau npm run dev
+php artisan serve
+```
 
-- Penyelenggara menentukan booth yang tersedia pada setiap event.
-- Pengguna yang sudah login dapat mengajukan pemesanan booth. Pengelola event dapat menyetujui, menolak, atau membatalkan pengajuan.
-- Penyelenggara dapat menambahkan dan menghapus anggota tim. Hak akses pengelolaan diperiksa per event.
+Jalankan worker agar order kedaluwarsa dan pemulihan berjalan:
 
-### Check-in di lokasi
+```bash
+php artisan queue:work
+# opsional untuk pemulihan berbasis scheduler di luar Docker:
+php artisan schedule:work
+```
 
-- Petugas menampilkan QR lokasi yang memiliki masa berlaku. Peserta membuka e-ticket di ponsel, lalu memindai QR tersebut untuk mencatat kehadiran.
-- Petugas juga dapat melakukan check-in manual dengan memasukkan kode tiket.
-- Qreven mencatat waktu check-in dan mencegah tiket yang sama digunakan dua kali.
+`php artisan key:generate` cukup sekali. **Jangan regenerate `APP_KEY`** setelah ada e-ticket/token karena semua tautan dan token lama akan tidak valid.
 
-## Alur peserta
+## Instalasi Docker Compose
 
-1. Buka halaman publik event dan pilih tiket.
-2. Isi nama, email, dan jumlah tiket, lalu kirim pesanan.
-3. Setelah pesanan berstatus lunas, buka tautan e-ticket dari email.
-4. Di lokasi acara, buka halaman pemindai dari e-ticket dan arahkan kamera ke QR yang ditampilkan petugas.
+```bash
+cp .env.example .env
+# isi APP_KEY (sekali), DB_PASSWORD, dan opsional OAuth di .env
+docker compose up --build -d
+```
+
+- Aplikasi: <http://localhost:8081>
+- Mailpit: <http://localhost:8025>
+- Service: `app`, `worker`, `db`, `mailpit`.
+- Volume `mysql-data` dan `app-storage` dipertahankan antar restart.
+- Worker memakai queue database dan menjalankan pemulihan order telat secara berkala dalam satu service.
+- Jangan menjalankan `docker compose down -v` kecuali memang ingin menghapus data.
+
+## Konfigurasi environment penting
+
+| Variabel | Keterangan |
+| --- | --- |
+| `APP_URL` | URL utama aplikasi, mis. `http://localhost:8000` atau `http://localhost:8081`. |
+| `APP_BASE_DOMAIN` | Domain dasar subdomain event, mis. `localhost`. |
+| `SESSION_DOMAIN` | Harus mencakup subdomain event, mis. `localhost` atau `.example.com`. |
+| `DB_*` | Koneksi database. |
+| `QUEUE_CONNECTION` | Gunakan `database` agar delayed expiry berjalan. |
+| `DB_QUEUE_RETRY_AFTER` | Default 120 detik; harus lebih besar dari timeout worker. |
+| `MAIL_*` | `log` untuk lokal cepat, atau SMTP Mailpit (`MAIL_HOST=127.0.0.1`, `MAIL_PORT=1025`). |
+| `APP_KEY` | Kunci aplikasi; juga dipakai menandatangani QR venue dan token e-ticket. |
+| `VENUE_QR_TTL` | Masa berlaku QR venue dalam detik (default 60). |
+| `ORDER_EXPIRY_MINUTES` | Masa bayar order pending (default 30). |
+| `GOOGLE_*`, `GITHUB_*` | Opsional untuk login OAuth. |
+
+## Subdomain event lokal
+
+Untuk browser di mesin yang sama, `*.localhost` umumnya sudah mengarah ke loopback:
+
+```env
+APP_URL=http://localhost:8000
+APP_BASE_DOMAIN=localhost
+SESSION_DOMAIN=localhost
+```
+
+Buka `http://nama-event.localhost:8000`.
+
+Untuk mencoba dari HP di jaringan lokal, gunakan layanan wildcard DNS seperti nip.io:
+
+```env
+APP_URL=http://192.168.1.10:8000
+APP_BASE_DOMAIN=192.168.1.10.nip.io
+SESSION_DOMAIN=.192.168.1.10.nip.io
+```
+
+Lalu buka `http://nama-event.192.168.1.10.nip.io:8000`. Kamera browser (`getUserMedia`) membutuhkan **HTTPS atau localhost**; akses HTTP lewat IP LAN biasanya diblokir browser. Gunakan tunnel HTTPS dengan domain wildcard untuk uji kamera di HP.
+
+## Mailpit
+
+Dengan Docker Compose, Mailpit sudah berjalan dan aplikasi memakai SMTP `mailpit:1025`. Untuk instalasi manual, jalankan Mailpit lalu set:
+
+```env
+MAIL_MAILER=smtp
+MAIL_HOST=127.0.0.1
+MAIL_PORT=1025
+```
+
+Email undangan, e-ticket, dan tautan atur kata sandi bisa dilihat di <http://localhost:8025>.
+
+## OAuth Google/GitHub (opsional)
+
+Isi `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, dan redirect URI:
+
+```text
+${APP_URL}/auth/google/callback
+${APP_URL}/auth/github/callback
+```
+
+Login email/password tetap berfungsi tanpa OAuth.
+
+## Akun demo
+
+Setelah `php artisan db:seed` (local/testing) atau `php artisan db:seed --class=DemoSeeder`:
+
+| Peran | Email | Kata sandi |
+| --- | --- | --- |
+| Event Owner | `owner@qreven.test` | `password` |
+| Administrator | `admin@qreven.test` | `password` |
+| Finance | `finance@qreven.test` | `password` |
+| Check-in | `checkin@qreven.test` | `password` |
+| Booth applicant | `booth@qreven.test` | `password` |
+
+Seeder demo tidak dijalankan otomatis di production. Jangan memakai akun demo di production.
+
+## Tes dan build
+
+```bash
+vendor/bin/pint --dirty
+php artisan test
+npm run build
+```
+
+Tes memakai SQLite in-memory dan `withoutVite()`, jadi build frontend tidak diperlukan untuk Pest.
+
+## Check-in QR dan kamera
+
+1. Peserta membeli tiket (guest) atau panitia membuat order.
+2. Setelah order paid, email berisi satu tautan privat per tiket.
+3. Buka tautan e-ticket di HP, lalu “Scan QR di pintu”.
+4. Petugas membuka `/check-in`, memilih event, dan menampilkan QR venue yang refresh otomatis.
+5. Kamera memerlukan HTTPS/localhost dan browser yang mendukung `BarcodeDetector` (Chrome Android). Fallback input manual tersedia.
+
+## Troubleshooting
+
+- **Vite manifest not found**: jalankan `npm install && npm run build`.
+- **Session hilang di subdomain**: samakan `SESSION_DOMAIN` dengan domain dasar (mis. `.example.com`).
+- **E-ticket invalid setelah redeploy**: `APP_KEY` berubah. Kembalikan key lama dari backup; jangan regenerate.
+- **Order tidak kedaluwarsa**: pastikan `QUEUE_CONNECTION=database` dan worker berjalan. Di Docker, worker juga menjalankan pemulihan berkala; untuk instalasi manual Anda bisa menambahkan `php artisan schedule:work`.
+- **Email tidak muncul**: cek `MAIL_*`; di Docker gunakan Mailpit <http://localhost:8025>.
+- **Kamera tidak terbuka**: gunakan HTTPS/localhost dan izin kamera browser.
+- **Permission storage**: `chown -R www-data:www-data storage bootstrap/cache` di container.
+- **Database belum siap**: tunggu healthcheck `db` atau jalankan `php artisan migrate`.
+
+## Catatan production
+
+Gunakan `APP_ENV=production`, `APP_DEBUG=false`, HTTPS, cookie secure, backup database, dan worker yang diawasi (dan scheduler bila dipakai). Jangan menjalankan demo seeder. Pertahankan `APP_KEY` yang sama agar QR dan e-ticket lama tetap valid.
