@@ -25,6 +25,12 @@
         <input type="checkbox" name="remember" class="size-4 rounded border-line text-ink focus:ring-ink"> Ingat saya
     </label>
 
+    <div class="text-right">
+        <a href="{{ route('password.request') }}" class="text-sm font-semibold text-ink underline underline-offset-4 hover:text-muted">
+            Lupa kata sandi?
+        </a>
+    </div>
+
     <button type="submit" class="btn-primary w-full py-2.5">Masuk</button>
 </form>
 
