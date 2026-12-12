@@ -1,100 +1,117 @@
 # Qreven
 
-Qreven adalah monolith Laravel + Blade untuk pengelolaan event: halaman publik per subdomain, penjualan tiket tamu, e-ticket privat, booth, rundown, tim event, dan check-in QR.
+Qreven adalah aplikasi berbasis web untuk mengelola event, mulai dari pendaftaran peserta, pemesanan tiket, hingga check-in di lokasi acara. Project ini dibuat untuk mata kuliah Pemrograman Berbasis Website.
 
-## Prasyarat
+## Fitur
 
-- PHP 8.4 dan Composer 2
-- Node.js 20+ dan npm
-- MySQL/MariaDB (produksi lokal) atau SQLite (tes)
-- Docker + Docker Compose (opsional)
-- Mailpit atau SMTP lain untuk melihat email lokal
+- Pengelolaan event, tiket, booth, dan rundown.
+- Halaman publik dengan subdomain untuk setiap event.
+- Pemesanan tiket tanpa akun dan pengiriman e-ticket melalui email.
+- Konfirmasi pembayaran oleh panitia.
+- Check-in menggunakan QR code atau kode tiket.
+- Pembagian akses tim event dan undangan anggota melalui link.
+- Login dengan email, Google, atau GitHub, serta reset password.
+- Dashboard Super Admin untuk mengelola pengguna dan event.
 
-## Instalasi manual
+## Teknologi
+
+Laravel, Blade, Tailwind CSS, Vite, MariaDB, Docker Compose, dan Mailpit.
+
+## Instalasi
+
+Clone repository terlebih dahulu.
+
+```bash
+git clone https://github.com/dprapandita/qreven.git
+cd qreven
+```
+
+### Menggunakan Docker
+
+Pastikan Docker dan Docker Compose sudah terpasang.
+
+```bash
+cp .env.example .env
+```
+
+Untuk Windows PowerShell, gunakan `Copy-Item .env.example .env`.
+
+Buat application key dengan PHP. Jika PHP belum terpasang, gunakan Docker:
+
+```bash
+docker run --rm php:8.4-cli-bookworm php -r 'echo "base64:".base64_encode(random_bytes(32)).PHP_EOL;'
+```
+
+Salin hasilnya ke `APP_KEY` pada `.env` dan isi `DB_PASSWORD` dengan password database yang dipilih. Atur `APP_URL=http://localhost:8081`.
+
+```bash
+docker compose up -d --build
+docker compose ps
+docker compose exec app php artisan db:seed
+```
+
+Migration dijalankan otomatis ketika service `app` dimulai. Jalankan seeder hanya untuk data demo.
+
+- Aplikasi: http://localhost:8081
+- Mailpit: http://localhost:8025
+
+Service `worker` menangani antrean dan pesanan kedaluwarsa. Untuk menghentikan aplikasi tanpa menghapus volume database:
+
+```bash
+docker compose down
+```
+
+### Tanpa Docker
+
+Siapkan PHP 8.4 beserta ekstensi Laravel dan `pdo_mysql`, Composer 2, Node.js 24, npm, dan MariaDB.
 
 ```bash
 cp .env.example .env
 composer install
-npm install
+npm ci
 php artisan key:generate
 ```
 
-Atur koneksi database di `.env`, lalu:
-
-```bash
-php artisan migrate
-php artisan db:seed          # hanya di local/testing; memuat DemoSeeder
-php artisan storage:link
-npm run build                # atau npm run dev
-php artisan serve
-```
-
-Jalankan worker agar order kedaluwarsa dan pemulihan berjalan:
-
-```bash
-php artisan queue:work
-# opsional untuk pemulihan berbasis scheduler di luar Docker:
-php artisan schedule:work
-```
-
-`php artisan key:generate` cukup sekali. **Jangan regenerate `APP_KEY`** setelah ada e-ticket/token karena semua tautan dan token lama akan tidak valid.
-
-## Instalasi Docker Compose
-
-```bash
-cp .env.example .env
-# isi APP_KEY (sekali), DB_PASSWORD, dan opsional OAuth di .env
-docker compose up --build -d
-```
-
-- Aplikasi: <http://localhost:8081>
-- Mailpit: <http://localhost:8025>
-- Service: `app`, `worker`, `db`, `mailpit`.
-- Volume `mysql-data` dan `app-storage` dipertahankan antar restart.
-- Worker memakai queue database dan menjalankan pemulihan order telat secara berkala dalam satu service.
-- Jangan menjalankan `docker compose down -v` kecuali memang ingin menghapus data.
-
-## Konfigurasi environment penting
-
-| Variabel               | Keterangan                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------------- |
-| `APP_URL`              | URL utama aplikasi, mis. `http://localhost:8000` atau `http://localhost:8081`.        |
-| `APP_BASE_DOMAIN`      | Domain dasar subdomain event, mis. `localhost`.                                       |
-| `SESSION_DOMAIN`       | Harus mencakup subdomain event, mis. `localhost` atau `.example.com`.                 |
-| `DB_*`                 | Koneksi database.                                                                     |
-| `QUEUE_CONNECTION`     | Gunakan `database` agar delayed expiry berjalan.                                      |
-| `DB_QUEUE_RETRY_AFTER` | Default 120 detik; harus lebih besar dari timeout worker.                             |
-| `MAIL_*`               | `log` untuk lokal cepat, atau SMTP Mailpit (`MAIL_HOST=127.0.0.1`, `MAIL_PORT=1025`). |
-| `APP_KEY`              | Kunci aplikasi; juga dipakai menandatangani QR venue dan token e-ticket.              |
-| `VENUE_QR_TTL`         | Masa berlaku QR venue dalam detik (default 60).                                       |
-| `ORDER_EXPIRY_MINUTES` | Masa bayar order pending (default 30).                                                |
-| `GOOGLE_*`, `GITHUB_*` | Opsional untuk login OAuth.                                                           |
-
-## Subdomain event lokal
-
-Untuk browser di mesin yang sama, `*.localhost` umumnya sudah mengarah ke loopback:
+Buat database `qreven` dan pengguna MariaDB terlebih dahulu, lalu sesuaikan `.env`.
 
 ```env
 APP_URL=http://localhost:8000
 APP_BASE_DOMAIN=localhost
 SESSION_DOMAIN=localhost
+DB_CONNECTION=mariadb
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=qreven
+DB_USERNAME=qreven
+DB_PASSWORD=PASSWORD_DATABASE
+QUEUE_CONNECTION=database
 ```
 
-Buka `http://nama-event.localhost:8000`.
+Ganti `PASSWORD_DATABASE` dengan password pengguna MariaDB.
 
-Untuk mencoba dari HP di jaringan lokal, gunakan layanan wildcard DNS seperti nip.io:
-
-```env
-APP_URL=http://192.168.1.10:8000
-APP_BASE_DOMAIN=192.168.1.10.nip.io
-SESSION_DOMAIN=.192.168.1.10.nip.io
+```bash
+php artisan migrate
+php artisan db:seed
+php artisan storage:link
+npm run build
+php artisan serve
 ```
 
-Lalu buka `http://nama-event.192.168.1.10.nip.io:8000`. Kamera browser (`getUserMedia`) membutuhkan **HTTPS atau localhost**; akses HTTP lewat IP LAN biasanya diblokir browser. Gunakan tunnel HTTPS dengan domain wildcard untuk uji kamera di HP.
+Buka http://localhost:8000. Jalankan kedua perintah berikut di terminal terpisah:
 
-## Mailpit
+```bash
+php artisan queue:work
+```
 
-Dengan Docker Compose, Mailpit sudah berjalan dan aplikasi memakai SMTP `mailpit:1025`. Untuk instalasi manual, jalankan Mailpit lalu set:
+```bash
+php artisan schedule:work
+```
+
+## Konfigurasi tambahan
+
+### Email
+
+Docker Compose sudah menyediakan Mailpit. Jika menjalankan aplikasi tanpa Docker, jalankan Mailpit secara terpisah dan atur `.env`:
 
 ```env
 MAIL_MAILER=smtp
@@ -102,83 +119,44 @@ MAIL_HOST=127.0.0.1
 MAIL_PORT=1025
 ```
 
-Email undangan, e-ticket, dan tautan atur kata sandi bisa dilihat di <http://localhost:8025>.
+Email undangan, e-ticket, dan reset password dapat diperiksa di http://localhost:8025.
 
-## OAuth Google/GitHub (opsional)
+### Subdomain dan QR
 
-Isi `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, dan redirect URI:
+Contoh halaman event: http://festival-nusantara.localhost:8000. Gunakan port 8081 jika memakai Docker. Untuk deployment, sesuaikan `APP_BASE_DOMAIN` dan `SESSION_DOMAIN` dengan domain yang digunakan.
 
-```text
-${APP_URL}/auth/google/callback
-${APP_URL}/auth/github/callback
-```
+Kamera untuk scan QR memerlukan HTTPS atau localhost. Jika kamera tidak tersedia, kode QR dapat dimasukkan melalui fitur input manual yang tersedia.
 
-Login email/password tetap berfungsi tanpa OAuth.
+### OAuth
 
-## Super Admin
+Login biasa tetap dapat digunakan tanpa OAuth. Untuk mengaktifkan Google atau GitHub, isi `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, dan `GITHUB_CLIENT_SECRET` di `.env`. Daftarkan callback `/auth/google/callback` atau `/auth/github/callback` dengan URL utama aplikasi yang digunakan. Sesuaikan juga `GOOGLE_REDIRECT_URI` dan `GITHUB_REDIRECT_URI`.
 
-Super Admin adalah role global untuk mengelola seluruh event dan melihat ringkasan pengguna serta aktivitas platform di `/platform`. Role ini tidak dapat diberikan melalui form registrasi.
+## Akun demo
 
-Buat akun biasa terlebih dahulu, lalu jalankan dari terminal:
+Akun berikut tersedia setelah menjalankan seeder pada environment local atau testing. Password seluruh akun adalah `password`.
+
+| Role | Email |
+| --- | --- |
+| Owner | `owner@qreven.test` |
+| Administrator | `admin@qreven.test` |
+| Finance | `finance@qreven.test` |
+| Check-in | `checkin@qreven.test` |
+| Pemesan booth | `booth@qreven.test` |
+
+Peserta dapat memesan tiket tanpa login.
+
+### Super Admin
+
+Daftarkan akun baru terlebih dahulu, lalu berikan akses melalui Artisan.
 
 ```bash
 php artisan users:set-super-admin admin@example.com
 ```
 
-Cabut aksesnya dengan:
+Jika memakai Docker:
 
 ```bash
-php artisan users:set-super-admin admin@example.com --revoke
+docker compose exec app php artisan users:set-super-admin admin@example.com
 ```
 
-Perintah tidak dapat mencabut role Super Admin terakhir. Akun Super Admin pertama harus diberikan oleh operator yang memiliki akses terminal aplikasi.
-
-Dashboard platform menyediakan pencarian pengguna, penangguhan dan pemulihan akun, penangguhan dan pemulihan event, pengaturan nama/kontak dukungan, serta audit log aksi platform. Perubahan Super Admin atas event juga tercatat. Akun Super Admin tidak dapat ditangguhkan melalui dashboard. Penangguhan event menonaktifkan subdomain publik hingga event dipulihkan.
-
-## Akun demo
-
-Setelah `php artisan db:seed` (local/testing) atau `php artisan db:seed --class=DemoSeeder`:
-
-| Peran           | Email                    | Kata sandi |
-| --------------- | ------------------------ | ---------- |
-| Super Admin     | `superadmin@qreven.test` | `password` |
-| Event Owner     | `owner@qreven.test`      | `password` |
-| Administrator   | `admin@qreven.test`   | `password` |
-| Finance         | `finance@qreven.test` | `password` |
-| Check-in        | `checkin@qreven.test` | `password` |
-| Booth applicant | `booth@qreven.test`   | `password` |
-
-Seeder demo tidak dijalankan otomatis di production. Jangan memakai akun demo di production.
-
-## Tes dan build
-
-```bash
-vendor/bin/pint --dirty
-php artisan test
-npm run build
-```
-
-Tes memakai SQLite in-memory dan `withoutVite()`, jadi build frontend tidak diperlukan untuk Pest.
-
-## Check-in QR dan kamera
-
-1. Peserta membeli tiket (guest) atau panitia membuat order.
-2. Setelah order paid, email berisi satu tautan privat per tiket.
-3. Buka tautan e-ticket di HP, lalu “Scan QR di pintu”.
-4. Petugas membuka `/check-in`, memilih event, dan menampilkan QR venue yang refresh otomatis.
-5. Kamera memerlukan HTTPS/localhost dan browser yang mendukung `BarcodeDetector` (Chrome Android). Fallback input manual tersedia.
-
-## Troubleshooting
-
-- **Vite manifest not found**: jalankan `npm install && npm run build`.
-- **Session hilang di subdomain**: samakan `SESSION_DOMAIN` dengan domain dasar (mis. `.example.com`).
-- **E-ticket invalid setelah redeploy**: `APP_KEY` berubah. Kembalikan key lama dari backup; jangan regenerate.
-- **Order tidak kedaluwarsa**: pastikan `QUEUE_CONNECTION=database` dan worker berjalan. Di Docker, worker juga menjalankan pemulihan berkala; untuk instalasi manual Anda bisa menambahkan `php artisan schedule:work`.
-- **Email tidak muncul**: cek `MAIL_*`; di Docker gunakan Mailpit <http://localhost:8025>.
-- **Kamera tidak terbuka**: gunakan HTTPS/localhost dan izin kamera browser.
-- **Permission storage**: `chown -R www-data:www-data storage bootstrap/cache` di container.
-- **Database belum siap**: tunggu healthcheck `db` atau jalankan `php artisan migrate`.
-
-## Catatan production
-
-Gunakan `APP_ENV=production`, `APP_DEBUG=false`, HTTPS, cookie secure, backup database, dan worker yang diawasi (dan scheduler bila dipakai). Jangan menjalankan demo seeder. Pertahankan `APP_KEY` yang sama agar QR dan e-ticket lama tetap valid.
+Ganti email dengan akun yang telah didaftarkan. Dashboard Super Admin tersedia di `/platform`.
