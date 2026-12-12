@@ -30,6 +30,8 @@ class DemoSeeder extends Seeder
     {
         DB::transaction(function (): void {
             $owner = $this->user('owner@qreven.test', 'Owner Qreven');
+            $superAdmin = $this->user('superadmin@qreven.test', 'Super Admin');
+            $superAdmin->forceFill(['is_super_admin' => true])->save();
             $administrator = $this->user('admin@qreven.test', 'Admin Event');
             $finance = $this->user('finance@qreven.test', 'Finance Event');
             $checkIn = $this->user('checkin@qreven.test', 'Petugas Check-in');

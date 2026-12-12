@@ -139,9 +139,10 @@ Dashboard platform menyediakan pencarian pengguna, penangguhan dan pemulihan aku
 
 Setelah `php artisan db:seed` (local/testing) atau `php artisan db:seed --class=DemoSeeder`:
 
-| Peran           | Email                 | Kata sandi |
-| --------------- | --------------------- | ---------- |
-| Event Owner     | `owner@qreven.test`   | `password` |
+| Peran           | Email                    | Kata sandi |
+| --------------- | ------------------------ | ---------- |
+| Super Admin     | `superadmin@qreven.test` | `password` |
+| Event Owner     | `owner@qreven.test`      | `password` |
 | Administrator   | `admin@qreven.test`   | `password` |
 | Finance         | `finance@qreven.test` | `password` |
 | Check-in        | `checkin@qreven.test` | `password` |
