@@ -56,19 +56,19 @@ docker compose up --build -d
 
 ## Konfigurasi environment penting
 
-| Variabel | Keterangan |
-| --- | --- |
-| `APP_URL` | URL utama aplikasi, mis. `http://localhost:8000` atau `http://localhost:8081`. |
-| `APP_BASE_DOMAIN` | Domain dasar subdomain event, mis. `localhost`. |
-| `SESSION_DOMAIN` | Harus mencakup subdomain event, mis. `localhost` atau `.example.com`. |
-| `DB_*` | Koneksi database. |
-| `QUEUE_CONNECTION` | Gunakan `database` agar delayed expiry berjalan. |
-| `DB_QUEUE_RETRY_AFTER` | Default 120 detik; harus lebih besar dari timeout worker. |
-| `MAIL_*` | `log` untuk lokal cepat, atau SMTP Mailpit (`MAIL_HOST=127.0.0.1`, `MAIL_PORT=1025`). |
-| `APP_KEY` | Kunci aplikasi; juga dipakai menandatangani QR venue dan token e-ticket. |
-| `VENUE_QR_TTL` | Masa berlaku QR venue dalam detik (default 60). |
-| `ORDER_EXPIRY_MINUTES` | Masa bayar order pending (default 30). |
-| `GOOGLE_*`, `GITHUB_*` | Opsional untuk login OAuth. |
+| Variabel               | Keterangan                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------------- |
+| `APP_URL`              | URL utama aplikasi, mis. `http://localhost:8000` atau `http://localhost:8081`.        |
+| `APP_BASE_DOMAIN`      | Domain dasar subdomain event, mis. `localhost`.                                       |
+| `SESSION_DOMAIN`       | Harus mencakup subdomain event, mis. `localhost` atau `.example.com`.                 |
+| `DB_*`                 | Koneksi database.                                                                     |
+| `QUEUE_CONNECTION`     | Gunakan `database` agar delayed expiry berjalan.                                      |
+| `DB_QUEUE_RETRY_AFTER` | Default 120 detik; harus lebih besar dari timeout worker.                             |
+| `MAIL_*`               | `log` untuk lokal cepat, atau SMTP Mailpit (`MAIL_HOST=127.0.0.1`, `MAIL_PORT=1025`). |
+| `APP_KEY`              | Kunci aplikasi; juga dipakai menandatangani QR venue dan token e-ticket.              |
+| `VENUE_QR_TTL`         | Masa berlaku QR venue dalam detik (default 60).                                       |
+| `ORDER_EXPIRY_MINUTES` | Masa bayar order pending (default 30).                                                |
+| `GOOGLE_*`, `GITHUB_*` | Opsional untuk login OAuth.                                                           |
 
 ## Subdomain event lokal
 
@@ -115,17 +115,37 @@ ${APP_URL}/auth/github/callback
 
 Login email/password tetap berfungsi tanpa OAuth.
 
+## Super Admin
+
+Super Admin adalah role global untuk mengelola seluruh event dan melihat ringkasan pengguna serta aktivitas platform di `/platform`. Role ini tidak dapat diberikan melalui form registrasi.
+
+Buat akun biasa terlebih dahulu, lalu jalankan dari terminal:
+
+```bash
+php artisan users:set-super-admin admin@example.com
+```
+
+Cabut aksesnya dengan:
+
+```bash
+php artisan users:set-super-admin admin@example.com --revoke
+```
+
+Perintah tidak dapat mencabut role Super Admin terakhir. Akun Super Admin pertama harus diberikan oleh operator yang memiliki akses terminal aplikasi.
+
+Dashboard platform menyediakan pencarian pengguna, penangguhan dan pemulihan akun, penangguhan dan pemulihan event, pengaturan nama/kontak dukungan, serta audit log aksi platform. Perubahan Super Admin atas event juga tercatat. Akun Super Admin tidak dapat ditangguhkan melalui dashboard. Penangguhan event menonaktifkan subdomain publik hingga event dipulihkan.
+
 ## Akun demo
 
 Setelah `php artisan db:seed` (local/testing) atau `php artisan db:seed --class=DemoSeeder`:
 
-| Peran | Email | Kata sandi |
-| --- | --- | --- |
-| Event Owner | `owner@qreven.test` | `password` |
-| Administrator | `admin@qreven.test` | `password` |
-| Finance | `finance@qreven.test` | `password` |
-| Check-in | `checkin@qreven.test` | `password` |
-| Booth applicant | `booth@qreven.test` | `password` |
+| Peran           | Email                 | Kata sandi |
+| --------------- | --------------------- | ---------- |
+| Event Owner     | `owner@qreven.test`   | `password` |
+| Administrator   | `admin@qreven.test`   | `password` |
+| Finance         | `finance@qreven.test` | `password` |
+| Check-in        | `checkin@qreven.test` | `password` |
+| Booth applicant | `booth@qreven.test`   | `password` |
 
 Seeder demo tidak dijalankan otomatis di production. Jangan memakai akun demo di production.
 

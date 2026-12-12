@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', 'Masuk') · {{ config('app.name', 'Qreven') }}</title>
+    <title>@yield('title', 'Masuk') · {{ $platformSettings?->platform_name ?? config('app.name', 'Qreven') }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700|space-grotesk:500,600,700|jetbrains-mono:400,500,600&display=swap" rel="stylesheet">
     <x-theme-init />
@@ -18,7 +18,7 @@
             <span class="grid size-9 place-items-center rounded border border-[#D9F478] bg-[#D9F478] text-[#191B18]">
                 <x-icon name="qr" class="size-4" />
             </span>
-            <span class="font-display text-xl font-bold tracking-tight">{{ config('app.name', 'Qreven') }}</span>
+            <span class="font-display text-xl font-bold tracking-tight">{{ $platformSettings?->platform_name ?? config('app.name', 'Qreven') }}</span>
         </a>
 
         <div class="max-w-md">
@@ -41,7 +41,15 @@
             </ul>
         </div>
 
-        <p class="font-mono text-xs text-white/50">© {{ date('Y') }} {{ config('app.name', 'Qreven') }}</p>
+        <div class="space-y-1">
+            @if($platformSettings?->support_email)
+                <a href="mailto:{{ $platformSettings->support_email }}" class="block text-xs text-white/60 hover:text-white">{{ $platformSettings->support_email }}</a>
+            @endif
+            @if($platformSettings?->support_url)
+                <a href="{{ $platformSettings->support_url }}" class="block text-xs text-white/60 hover:text-white" rel="noopener noreferrer">Pusat bantuan</a>
+            @endif
+            <p class="font-mono text-xs text-white/50">© {{ date('Y') }} {{ $platformSettings?->platform_name ?? config('app.name', 'Qreven') }}</p>
+        </div>
     </div>
 
     {{-- Panel kanan: form --}}
@@ -54,7 +62,7 @@
                 <span class="grid size-8 place-items-center rounded border border-ink bg-accent text-[#191B18]">
                     <x-icon name="qr" class="size-4" />
                 </span>
-                <span class="font-display text-lg font-bold text-ink">{{ config('app.name', 'Qreven') }}</span>
+                <span class="font-display text-lg font-bold text-ink">{{ $platformSettings?->platform_name ?? config('app.name', 'Qreven') }}</span>
             </a>
             @yield('content')
         </div>

@@ -42,6 +42,10 @@ class SocialiteController extends Controller
             ?? User::query()->where('email', $email)->first();
 
         if ($user) {
+            if (! $user->isActive()) {
+                return $this->failedLogin('Akun dinonaktifkan. Hubungi administrator.');
+            }
+
             $user->update([
                 'provider' => $provider,
                 'provider_id' => $socialUser->getId(),

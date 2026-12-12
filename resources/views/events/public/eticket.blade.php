@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
-    <title>E-Tiket · {{ $event->nama_event }} · {{ config('app.name', 'Qreven') }}</title>
+    <title>E-Tiket · {{ $event->nama_event }} · {{ $platformSettings?->platform_name ?? config('app.name', 'Qreven') }}</title>
     <meta name="description" content="Tiket masuk untuk {{ $event->nama_event }}">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link
@@ -24,7 +24,7 @@
                 <x-icon name="qr" class="size-4"/>
             </span>
             <span
-                class="font-display text-base font-bold tracking-tight text-ink">{{ config('app.name', 'Qreven') }}</span>
+                class="font-display text-base font-bold tracking-tight text-ink">{{ $platformSettings?->platform_name ?? config('app.name', 'Qreven') }}</span>
         </div>
         <x-theme-toggle/>
     </div>
@@ -80,7 +80,7 @@
 </main>
 
 <footer class="border-t border-line bg-surface py-8 text-center font-mono text-xs text-muted">
-    Dikelola dengan {{ config('app.name', 'Qreven') }}
+    Dikelola dengan {{ $platformSettings?->platform_name ?? config('app.name', 'Qreven') }}
 </footer>
 </body>
 </html>

@@ -13,6 +13,11 @@ use App\Http\Controllers\EventInvitationController;
 use App\Http\Controllers\EventMemberController;
 use App\Http\Controllers\EventPublicController;
 use App\Http\Controllers\PasswordSetupController;
+use App\Http\Controllers\PlatformAuditLogController;
+use App\Http\Controllers\PlatformDashboardController;
+use App\Http\Controllers\PlatformEventController;
+use App\Http\Controllers\PlatformSettingController;
+use App\Http\Controllers\PlatformUserController;
 use App\Http\Controllers\RundownController;
 use App\Http\Controllers\SocialiteController;
 use App\Http\Controllers\TicketOrderController;
@@ -25,6 +30,7 @@ Route::get('/', function () {
 
     $events = Event::query()
         ->where('status', EventStatus::Published->value)
+        ->where('is_suspended', false)
         ->where('tanggal_selesai', '>=', now())
         ->withMin('ticketTypes', 'harga')
         ->orderBy('tanggal_mulai')
@@ -175,5 +181,20 @@ Route::middleware('auth')->group(function () {
             ->name('invitations.resend');
         Route::post('/invitations/{invitation}/revoke', [EventInvitationController::class, 'revoke'])
             ->name('invitations.revoke');
+    });
+
+    Route::middleware(['auth', 'super-admin'])->group(function () {
+        Route::prefix('/platform')->name('platform.')->group(function () {
+            Route::get('/', PlatformDashboardController::class)->name('dashboard');
+            Route::get('/users', [PlatformUserController::class, 'index'])->name('users.index');
+            Route::post('/users/{user}/suspend', [PlatformUserController::class, 'suspend'])->name('users.suspend');
+            Route::post('/users/{user}/restore', [PlatformUserController::class, 'restore'])->name('users.restore');
+            Route::get('/events', [PlatformEventController::class, 'index'])->name('events.index');
+            Route::post('/events/{event}/suspend', [PlatformEventController::class, 'suspend'])->name('events.suspend');
+            Route::post('/events/{event}/restore', [PlatformEventController::class, 'restore'])->name('events.restore');
+            Route::get('/settings', [PlatformSettingController::class, 'edit'])->name('settings.edit');
+            Route::put('/settings', [PlatformSettingController::class, 'update'])->name('settings.update');
+            Route::get('/audit-logs', [PlatformAuditLogController::class, 'index'])->name('audit-logs.index');
+        });
     });
 });

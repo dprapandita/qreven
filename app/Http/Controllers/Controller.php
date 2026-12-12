@@ -55,7 +55,7 @@ abstract class Controller
 
         $allowed = match ($ability) {
             'view' => true,
-            'delete' => $event->isOwnedBy($user),
+            'delete' => $event->isOwnedBy($user) || $user->isSuperAdmin(),
             'manage' => $event->canBeManagedBy($user),
             'orders' => $event->canManageOrdersBy($user),
             'checkin' => $event->canCheckInBy($user),

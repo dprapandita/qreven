@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $event->nama_event }} · {{ config('app.name', 'Qreven') }}</title>
+    <title>{{ $event->nama_event }} · {{ $platformSettings?->platform_name ?? config('app.name', 'Qreven') }}</title>
     <meta name="description" content="{{ \Illuminate\Support\Str::limit(strip_tags((string) ($event->deskripsi ?? '')), 150) }}">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700|space-grotesk:500,600,700|jetbrains-mono:400,500,600&display=swap" rel="stylesheet">
@@ -31,7 +31,7 @@
             <span class="grid size-8 place-items-center rounded border border-ink bg-accent text-ink">
                 <x-icon name="qr" class="size-4" />
             </span>
-            <span class="font-display text-base font-bold tracking-tight text-ink">{{ config('app.name', 'Qreven') }}</span>
+            <span class="font-display text-base font-bold tracking-tight text-ink">{{ $platformSettings?->platform_name ?? config('app.name', 'Qreven') }}</span>
         </a>
         <div class="flex items-center gap-2">
             <x-theme-toggle />
@@ -255,7 +255,7 @@
 </main>
 
 <footer class="border-t border-line bg-surface py-8 text-center font-mono text-xs text-muted">
-    Dikelola dengan {{ config('app.name', 'Qreven') }}
+    Dikelola dengan {{ $platformSettings?->platform_name ?? config('app.name', 'Qreven') }}
 </footer>
 </body>
 </html>

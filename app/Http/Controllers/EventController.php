@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Enums\EventStatus;
+use App\Models\AuditLog;
 use App\Models\Event;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -16,13 +19,16 @@ class EventController extends Controller
     {
         $user = $request->user();
 
-        $events = Event::query()
-            ->where(function ($query) use ($user): void {
+        $events = Event::query();
+
+        if (! $user->isSuperAdmin()) {
+            $events->where(function ($query) use ($user): void {
                 $query->where('user_id', $user->id)
                     ->orWhereHas('members', fn ($members) => $members->whereKey($user->id));
-            })
-            ->orderByDesc('tanggal_mulai')
-            ->get();
+            });
+        }
+
+        $events = $events->with('user')->orderByDesc('tanggal_mulai')->get();
 
         return view('events.index', compact('events'));
     }
@@ -46,7 +52,20 @@ class EventController extends Controller
         $data['timezone'] = $data['timezone'] ?? 'UTC';
         $data['status'] = $data['status'] ?? EventStatus::Draft->value;
 
-        Event::create($data);
+        DB::transaction(function () use ($request, $data): void {
+            $event = Event::create($data);
+
+            if ($request->user()->isSuperAdmin()) {
+                AuditLog::record(
+                    $request->user(),
+                    'event.created',
+                    $event,
+                    null,
+                    null,
+                    $this->auditSnapshot($event),
+                );
+            }
+        });
 
         return redirect()->route('events.index')
             ->with('success', 'Event berhasil ditambahkan');
@@ -62,7 +81,21 @@ class EventController extends Controller
 
         $data = $request->validate($this->rules($event), $this->validationMessages());
 
-        $event->update($data);
+        DB::transaction(function () use ($request, $event, $data): void {
+            $oldValues = $this->auditSnapshot($event);
+            $event->update($data);
+
+            if ($request->user()->isSuperAdmin()) {
+                AuditLog::record(
+                    $request->user(),
+                    'event.updated',
+                    $event,
+                    null,
+                    $oldValues,
+                    $this->auditSnapshot($event),
+                );
+            }
+        });
 
         return redirect()->route('events.show', $event)
             ->with('success', 'Event berhasil diperbarui');
@@ -72,7 +105,24 @@ class EventController extends Controller
     {
         $this->authorizeEventAccess($event, 'delete');
 
-        $event->delete();
+        $actor = auth()->user();
+        abort_unless($actor instanceof User, 401);
+
+        DB::transaction(function () use ($actor, $event): void {
+            $oldValues = $this->auditSnapshot($event);
+            $event->delete();
+
+            if ($actor->isSuperAdmin()) {
+                AuditLog::record(
+                    $actor,
+                    'event.deleted',
+                    $event,
+                    null,
+                    $oldValues,
+                    ['deleted' => true],
+                );
+            }
+        });
 
         return redirect()->route('events.index')
             ->with('success', 'Event berhasil dihapus');
@@ -116,6 +166,20 @@ class EventController extends Controller
         return [
             'tanggal_mulai.after_or_equal' => 'Tanggal mulai tidak boleh di masa lalu.',
             'tanggal_selesai.after_or_equal' => 'Tanggal selesai harus sama atau setelah tanggal mulai.',
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function auditSnapshot(Event $event): array
+    {
+        return [
+            'nama_event' => $event->nama_event,
+            'subdomain' => $event->subdomain,
+            'status' => $event->status->value,
+            'lokasi' => $event->lokasi,
+            'is_suspended' => $event->is_suspended,
         ];
     }
 

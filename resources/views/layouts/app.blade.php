@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Dashboard') · {{ config('app.name', 'Qreven') }}</title>
+    <title>@yield('title', 'Dashboard') · {{ $platformSettings?->platform_name ?? config('app.name', 'Qreven') }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700|space-grotesk:500,600,700|jetbrains-mono:400,500,600&display=swap" rel="stylesheet">
     <x-theme-init />
@@ -23,6 +23,15 @@
         ],
     ];
 @endphp
+@if(auth()->user()?->isSuperAdmin())
+    @php($navGroups = ['Platform' => [
+        ['platform.dashboard', 'Administrasi', 'grid', ['platform.dashboard']],
+        ['platform.users.index', 'Pengguna', 'users', ['platform.users.*']],
+        ['platform.events.index', 'Semua event', 'calendar', ['platform.events.*']],
+        ['platform.settings.edit', 'Pengaturan', 'grid', ['platform.settings.*']],
+        ['platform.audit-logs.index', 'Audit log', 'inbox', ['platform.audit-logs.*']],
+    ]])
+@endif
 
 <input type="checkbox" id="nav-toggle" class="peer hidden">
 <label for="nav-toggle" class="fixed inset-0 z-30 hidden bg-ink/40 peer-checked:block lg:hidden!"></label>
@@ -34,7 +43,7 @@
             <span class="grid size-8 place-items-center rounded border border-ink bg-accent text-ink">
                 <x-icon name="qr" class="size-4" />
             </span>
-            <span class="font-display text-lg font-bold tracking-tight text-ink">{{ config('app.name', 'Qreven') }}</span>
+            <span class="font-display text-lg font-bold tracking-tight text-ink">{{ $platformSettings?->platform_name ?? config('app.name', 'Qreven') }}</span>
         </a>
         <x-theme-toggle />
     </div>
@@ -96,7 +105,7 @@
             <label for="nav-toggle" class="grid size-9 cursor-pointer place-items-center rounded-md border border-line text-ink hover:bg-canvas" aria-label="Buka menu">
                 <x-icon name="menu" class="size-4" />
             </label>
-            <span class="font-display font-bold text-ink">{{ config('app.name', 'Qreven') }}</span>
+            <span class="font-display font-bold text-ink">{{ $platformSettings?->platform_name ?? config('app.name', 'Qreven') }}</span>
         </div>
         <x-theme-toggle />
     </header>

@@ -34,8 +34,15 @@ class Event extends Model
         return [
             'tanggal_mulai' => 'datetime',
             'tanggal_selesai' => 'datetime',
+            'is_suspended' => 'boolean',
             'status' => EventStatus::class,
+            'suspended_at' => 'datetime',
         ];
+    }
+
+    public function isPubliclyAvailable(): bool
+    {
+        return $this->status === EventStatus::Published && ! $this->is_suspended;
     }
 
     public function user(): BelongsTo
@@ -97,29 +104,34 @@ class Event extends Model
 
     public function isAccessibleBy(User $user): bool
     {
-        return $this->isOwnedBy($user) || $this->hasMemberWithRole($user);
+        return $user->isSuperAdmin()
+            || $this->isOwnedBy($user)
+            || $this->hasMemberWithRole($user);
     }
 
     public function canBeManagedBy(User $user): bool
     {
-        return $this->isOwnedBy($user)
+        return $user->isSuperAdmin()
+            || $this->isOwnedBy($user)
             || $this->hasMemberWithRole($user, [EventRole::Administrator]);
     }
 
     public function canManageOrdersBy(User $user): bool
     {
-        return $this->isOwnedBy($user)
+        return $user->isSuperAdmin()
+            || $this->isOwnedBy($user)
             || $this->hasMemberWithRole($user, [EventRole::Administrator, EventRole::Finance]);
     }
 
     public function canCheckInBy(User $user): bool
     {
-        return $this->isOwnedBy($user)
+        return $user->isSuperAdmin()
+            || $this->isOwnedBy($user)
             || $this->hasMemberWithRole($user, [EventRole::Administrator, EventRole::CheckIn]);
     }
 
     public function canManageMembersBy(User $user): bool
     {
-        return $this->isOwnedBy($user);
+        return $user->isSuperAdmin() || $this->isOwnedBy($user);
     }
 }

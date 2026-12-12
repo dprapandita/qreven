@@ -28,6 +28,10 @@ class ResolveEventSubdomain
             abort(404);
         }
 
+        if ($event->is_suspended && ! $request->user()?->isSuperAdmin()) {
+            abort(404);
+        }
+
         if ($event->status !== EventStatus::Published) {
             $user = $request->user();
 

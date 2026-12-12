@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\EventStatus;
 use App\Enums\TicketOrderStatus;
 use App\Enums\TicketStatus;
 use App\Models\Event;
@@ -21,11 +20,17 @@ class CheckInController extends Controller
     {
         $user = auth()->user();
 
-        $events = Event::query()
-            ->where('user_id', $user->id)
-            ->orWhereHas('members', fn ($query) => $query->whereKey($user->id))
-            ->get()
-            ->filter(fn (Event $event) => $event->canCheckInBy($user))
+        $events = Event::query();
+
+        if (! $user->isSuperAdmin()) {
+            $events->where(function ($query) use ($user): void {
+                $query->where('user_id', $user->id)
+                    ->orWhereHas('members', fn ($members) => $members->whereKey($user->id));
+            });
+        }
+
+        $events = $events->get()
+            ->filter(fn (Event $event) => $event->isPubliclyAvailable() && $event->canCheckInBy($user))
             ->values();
 
         return view('checkin.index', compact('events'));
@@ -35,7 +40,7 @@ class CheckInController extends Controller
     {
         $event = $this->resolveEvent($request);
 
-        abort_unless($event->status === EventStatus::Published, 404);
+        abort_unless($event->isPubliclyAvailable(), 404);
 
         $this->authorizeEventAccess($event, 'checkin');
 

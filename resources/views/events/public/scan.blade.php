@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
-    <title>Pindai QR · {{ $event->nama_event }} · {{ config('app.name', 'Qreven') }}</title>
+    <title>Pindai QR · {{ $event->nama_event }} · {{ $platformSettings?->platform_name ?? config('app.name', 'Qreven') }}</title>
     <x-theme-init />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @include('partials.event-style')
@@ -17,7 +17,7 @@
             <span class="grid size-8 place-items-center rounded border border-ink bg-accent text-ink">
                 <x-icon name="qr" class="size-4" />
             </span>
-            <span class="font-display text-base font-bold tracking-tight text-ink">{{ config('app.name', 'Qreven') }}</span>
+            <span class="font-display text-base font-bold tracking-tight text-ink">{{ $platformSettings?->platform_name ?? config('app.name', 'Qreven') }}</span>
         </div>
         <x-theme-toggle />
     </div>

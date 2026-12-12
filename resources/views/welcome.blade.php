@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Qreven · Platform Manajemen & Penemuan Event</title>
+    <title>{{ $platformSettings?->platform_name ?? 'Qreven' }} · Platform Manajemen & Penemuan Event</title>
     <meta name="description" content="Temukan pengalaman baru atau kelola event Anda, mulai dari penjualan tiket hingga operasional hari-H.">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700|space-grotesk:500,600,700|jetbrains-mono:400,500,600&display=swap" rel="stylesheet">
@@ -20,7 +20,7 @@
             <span class="grid size-8 place-items-center rounded border border-ink bg-accent text-ink">
                 <x-icon name="qr" class="size-4" />
             </span>
-            <span class="font-display text-lg font-bold tracking-tight text-ink">Qreven</span>
+            <span class="font-display text-lg font-bold tracking-tight text-ink">{{ $platformSettings?->platform_name ?? 'Qreven' }}</span>
         </a>
 
         <nav class="hidden items-center gap-7 text-sm font-medium text-muted md:flex" aria-label="Navigasi utama">
@@ -255,7 +255,15 @@
 
 <footer class="border-t border-line bg-surface py-8">
     <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 text-xs text-muted sm:flex-row">
-        <p class="font-mono">© {{ date('Y') }} Qreven</p>
+        <div class="flex flex-wrap items-center gap-4">
+            @if($platformSettings?->support_email)
+                <a href="mailto:{{ $platformSettings->support_email }}" class="hover:text-ink">{{ $platformSettings->support_email }}</a>
+            @endif
+            @if($platformSettings?->support_url)
+                <a href="{{ $platformSettings->support_url }}" class="hover:text-ink" rel="noopener noreferrer">Pusat bantuan</a>
+            @endif
+            <p class="font-mono">© {{ date('Y') }} {{ $platformSettings?->platform_name ?? 'Qreven' }}</p>
+        </div>
         <div class="flex items-center gap-6">
             <a href="#fitur" class="hover:text-ink">Fitur</a>
             <a href="#cara-kerja" class="hover:text-ink">Cara Kerja</a>

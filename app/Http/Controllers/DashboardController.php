@@ -4,14 +4,20 @@ namespace App\Http\Controllers;
 
 use App\Models\Booth;
 use App\Models\TicketOrder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request): View
+    public function __invoke(Request $request): View|RedirectResponse
     {
         $organizer = $request->user();
+
+        if ($organizer->isSuperAdmin()) {
+            return redirect()->route('platform.dashboard');
+        }
+
         $events = $organizer->events();
         $ownedEventIds = (clone $events)->select('events.id');
 

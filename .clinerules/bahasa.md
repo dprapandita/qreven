@@ -1,0 +1,1 @@
+Selalu gunakan Bahasa Indonesia yang jelas dan ringkas saat menjelaskan, berdiskusi, atau melaporkan progres pekerjaan. Tetap gunakan Bahasa Inggris standar untuk penamaan kode, variabel, perintah terminal, dan istilah teknis.

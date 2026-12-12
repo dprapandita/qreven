@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\EventStatus;
 use App\Enums\TicketOrderStatus;
 use App\Enums\TicketStatus;
 use App\Jobs\ExpireTicketOrder;
@@ -51,7 +50,7 @@ class TicketOrderController extends Controller
     {
         $event = $this->resolveEvent($request);
 
-        abort_unless($event->status === EventStatus::Published, 404);
+        abort_unless($event->isPubliclyAvailable(), 404);
 
         $data = $request->validate([
             'ticket_type_id' => ['required', 'uuid'],
@@ -79,7 +78,7 @@ class TicketOrderController extends Controller
     {
         $event = $this->resolveEvent($request);
 
-        abort_unless($event->status === EventStatus::Published, 404);
+        abort_unless($event->isPubliclyAvailable(), 404);
 
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:255'],

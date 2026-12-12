@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Enums\BoothBookingStatus;
 use App\Enums\BoothStatus;
-use App\Enums\EventStatus;
 use App\Models\Booth;
 use App\Models\BoothBooking;
 use App\Models\Event;
@@ -38,7 +37,7 @@ class BoothBookingController extends Controller
     {
         $event = $this->resolveEvent($request);
 
-        abort_unless($event->status === EventStatus::Published, 404);
+        abort_unless($event->isPubliclyAvailable(), 404);
 
         $data = $request->validate([
             'booth_id' => ['required', 'uuid'],
